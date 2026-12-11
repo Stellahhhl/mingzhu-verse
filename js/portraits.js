@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BOXES } from './config.js';
-import { buildFigure } from './figure.js';
+import { makeModel } from './models.js';
 
 const copy = (src) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; };
 const tint = (src, color) => { const c = copy(src), g = c.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); return c; };
@@ -21,7 +21,8 @@ export async function shootPortraits() {
   const out = { full: {}, body: {}, bust: {}, shadow: null, tint };
   const shot = (y, d, look) => { cam.position.set(0, y, d); cam.lookAt(0, look, 0); r.render(scene, cam); return copy(canvas); };
   for (const def of BOXES) {
-    const f = buildFigure(def);
+    const f = makeModel(def);
+    await f.ready;
     f.tick(1.2, 0.2);
     f.root.rotation.y = -0.22;
     scene.add(f.root);
@@ -31,8 +32,7 @@ export async function shootPortraits() {
     out.bust[def.id] = shot(1.3, 3.3, 1.26);
     if (def.id === 'cyber-listen') { f.root.rotation.y = 0; out.shadow = shot(1.05, 5.0, 0.94); }
     scene.remove(f.root);
-    f.root.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose?.(); });
-    f.materials.forEach((m) => m.dispose());
+    f.dispose();
     await new Promise((res) => setTimeout(res, 0));
   }
   pm.dispose(); r.dispose(); r.forceContextLoss();

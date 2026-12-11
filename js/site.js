@@ -4,12 +4,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BOXES, CORES, WORLDS, SITE, PERSON } from './config.js';
-import { buildFigure, setFigureAccent } from './figure.js';
+import { makeModel } from './models.js';
 import { fontsReady } from './fonts.js';
 import { Sound } from './audio.js';
 
 const gsap = window.gsap;
-setFigureAccent(0xffb84a);
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -26,20 +25,9 @@ const clamp = THREE.MathUtils.clamp;
 const SHADE = new THREE.MeshBasicMaterial({ color: 0x05070c, fog: false });
 /* 隐藏款只露剪影：实体刷黑，半透明件和贴图牌子藏起来，避免剧透 */
 function makeFigure(def) {
-  const f = buildFigure(def);
-  f.def = def;
-  if (isSSR(def)) {
-    f.root.traverse((o) => {
-      if (o.isSprite || o.isLine) o.visible = false;
-      else if (o.isMesh) { if (o.material.transparent) o.visible = false; else o.material = SHADE; }
-    });
-  }
-  return f;
+  return makeModel(def, { silhouette: isSSR(def) ? SHADE : null });
 }
-function freeFigure(f) {
-  f.root.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose?.(); });
-  f.materials.forEach((m) => m.dispose());
-}
+function freeFigure(f) { f.dispose(); }
 function makeRenderer(canvas, opts = {}) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, ...opts });
   r.outputColorSpace = THREE.SRGBColorSpace;
@@ -249,6 +237,7 @@ async function shoot() {
   const out = {}; let pts = {};
   for (const def of BOXES) {
     const f = makeFigure(def);
+    await f.ready;
     f.tick(1.2, 0.2);
     f.root.rotation.y = -0.25;
     scene.add(f.root);

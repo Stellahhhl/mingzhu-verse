@@ -5,40 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2fff">
 <title>拆盒 · 明珠宇宙</title>
-<link rel="stylesheet" href="fonts/round.css?v=27">
-<link rel="stylesheet" href="css/play.css?v=27">
-<!-- 改了 js 或 css 之后，把 v=27 往上加，手机和电脑就不会用旧缓存 -->
+<link rel="stylesheet" href="fonts/round.css?v=29">
+<link rel="stylesheet" href="css/play.css?v=29">
+<!-- 改了 js 或 css 之后，把 v=29 往上加，手机和电脑就不会用旧缓存 -->
 <script type="importmap">
 {
  "imports": {
   "three": "./js/vendor/three.module.js",
   "three/addons/": "./js/vendor/addons/",
-  "./js/config.js": "./js/config.js?v=27",
-  "./js/figure.js": "./js/figure.js?v=27",
-  "./js/fonts.js": "./js/fonts.js?v=27",
-  "./js/portraits.js": "./js/portraits.js?v=27",
-  "./js/stage.js": "./js/stage.js?v=27",
-  "./js/audio.js": "./js/audio.js?v=27",
-  "./js/eggs.js": "./js/eggs.js?v=27",
-  "./js/poster.js": "./js/poster.js?v=27",
-  "./js/avatar.js": "./js/avatar.js?v=27",
-  "./js/face.js": "./js/face.js?v=27",
-  "./js/util.js": "./js/util.js?v=27"
+  "./js/models.js": "./js/models.js?v=29",
+  "./js/config.js": "./js/config.js?v=29",
+  "./js/figure.js": "./js/figure.js?v=29",
+  "./js/fonts.js": "./js/fonts.js?v=29",
+  "./js/portraits.js": "./js/portraits.js?v=29",
+  "./js/stage.js": "./js/stage.js?v=29",
+  "./js/audio.js": "./js/audio.js?v=29",
+  "./js/eggs.js": "./js/eggs.js?v=29",
+  "./js/poster.js": "./js/poster.js?v=29",
+  "./js/avatar.js": "./js/avatar.js?v=29",
+  "./js/face.js": "./js/face.js?v=29",
+  "./js/util.js": "./js/util.js?v=29"
  }
 }
 </script>
-<link rel="modulepreload" href="./js/app.js?v=27">
-<link rel="modulepreload" href="./js/config.js?v=27">
-<link rel="modulepreload" href="./js/util.js?v=27">
-<link rel="modulepreload" href="./js/stage.js?v=27">
-<link rel="modulepreload" href="./js/audio.js?v=27">
-<link rel="modulepreload" href="./js/poster.js?v=27">
-<link rel="modulepreload" href="./js/figure.js?v=27">
-<link rel="modulepreload" href="./js/portraits.js?v=27">
-<link rel="modulepreload" href="./js/fonts.js?v=27">
-<link rel="modulepreload" href="./js/eggs.js?v=27">
-<link rel="modulepreload" href="./js/avatar.js?v=27">
-<link rel="modulepreload" href="./js/face.js?v=27">
+<link rel="modulepreload" href="./js/app.js?v=29">
+<link rel="modulepreload" href="./js/config.js?v=29">
+<link rel="modulepreload" href="./js/util.js?v=29">
+<link rel="modulepreload" href="./js/stage.js?v=29">
+<link rel="modulepreload" href="./js/audio.js?v=29">
+<link rel="modulepreload" href="./js/poster.js?v=29">
+<link rel="modulepreload" href="./js/figure.js?v=29">
+<link rel="modulepreload" href="./js/portraits.js?v=29">
+<link rel="modulepreload" href="./js/fonts.js?v=29">
+<link rel="modulepreload" href="./js/eggs.js?v=29">
+<link rel="modulepreload" href="./js/avatar.js?v=29">
+<link rel="modulepreload" href="./js/face.js?v=29">
 <link rel="modulepreload" href="./js/vendor/three.module.js">
 <link rel="modulepreload" href="./js/vendor/addons/environments/RoomEnvironment.js">
 <link rel="modulepreload" href="./js/vendor/addons/loaders/GLTFLoader.js">
@@ -68,13 +69,13 @@
         <span class="uni-s">十年后剧透版</span>
       </button>
     </div>
-    <a class="in-back" href="./index.html?v=27">回首页</a>
+    <a class="in-back" href="./index.html?v=29">回首页</a>
   </div>
 </section>
 
 <!-- ============ 顶栏 ============ -->
 <header id="bar">
-  <a class="brand" href="./index.html?v=27"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff"/><path d="M27.6 13a12.4 12.4 0 0 1-17 14.2A15 15 0 0 0 27.6 13z" fill="#9fb0ff"/><circle cx="11" cy="10.5" r="3.2" fill="#35c4f5"/></svg><b>明珠宇宙</b></a>
+  <a class="brand" href="./index.html?v=29"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff"/><path d="M27.6 13a12.4 12.4 0 0 1-17 14.2A15 15 0 0 0 27.6 13z" fill="#9fb0ff"/><circle cx="11" cy="10.5" r="3.2" fill="#35c4f5"/></svg><b>明珠宇宙</b></a>
   <div class="switch" id="switch" role="tablist" aria-label="切换宇宙">
     <button data-world="cyber" role="tab">赛博纪元</button>
     <button data-world="y2036" role="tab">2036</button>
@@ -196,6 +197,6 @@
 <script>/* 网络太差时别让人干等：给一个重新加载的按钮 */
 function slow(m){const n=document.getElementById("intro");if(!n||n.classList.contains("ready")||n.classList.contains("leaving"))return;const b=document.getElementById("bootTxt");b.outerHTML='<button class="btn btn--main" onclick="location.reload()">'+m+'</button>';}
 setTimeout(()=>slow("网络有点慢，点我重新加载"),25000);</script>
-<script type="module" src="js/app.js?v=27" onerror="slow('没加载完整，点我重试')"></script>
+<script type="module" src="js/app.js?v=29" onerror="slow('没加载完整，点我重试')"></script>
 </body>
 </html>

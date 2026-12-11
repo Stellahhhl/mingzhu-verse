@@ -1,9 +1,9 @@
 /* 3D 舞台：两个世界的光影环境、盲盒货架、拆盒演出、手办把玩。
    只负责“画面与物理”，文案和流程由 app.js 驱动。 */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeModel } from './models.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildFigure, canvasTexture } from './figure.js';
+import { canvasTexture } from './figure.js';
 import { makeEgg } from './eggs.js';
 import { Tweens, Spring, ease, damp, clamp, lerp, isPortrait, isTouch } from './util.js';
 
@@ -431,7 +431,6 @@ export class Stage {
     this.confetti = new Confetti();
     this.scene.add(this.sparks.points, this.confetti.mesh);
 
-    this.loader = new GLTFLoader();
     this.ray = new THREE.Raycaster();
     this.ray.params.Line.threshold = 0.02;
     this.ray.params.Points.threshold = 0.02;
@@ -621,7 +620,7 @@ export class Stage {
     group.add(holder);
     const figure = await this._loadFigure(def);
     holder.add(figure.root);
-    const eggs = def.hotspots.map((h) => (h.prop ? makeEgg(h.prop) : null));
+    const eggs = def.hotspots.map((h) => (def.model && h.prop ? makeEgg(h.prop) : null));
     eggs.forEach((e) => { if (e) figure.root.add(e.root); });
     figure.root.visible = false;
     this.scene.add(group);
@@ -645,29 +644,9 @@ export class Stage {
   }
 
   async _loadFigure(def) {
-    if (def.model) {
-      try {
-        const gltf = await this.loader.loadAsync(def.model);
-        const root = new THREE.Group();
-        const model = gltf.scene;
-        model.rotation.y = def.modelRotY || 0;      // 有的模型脸不朝 +Z，在 config 里填角度转正
-        const bbox = new THREE.Box3().setFromObject(model);
-        const size = bbox.getSize(new THREE.Vector3());
-        const s = 2 / Math.max(size.y, 0.0001);
-        model.scale.setScalar(s);
-        bbox.setFromObject(model);
-        const c = bbox.getCenter(new THREE.Vector3());
-        model.position.set(-c.x, -bbox.min.y, -c.z);
-        model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-        root.add(model);
-        let mixer = null;
-        if (gltf.animations?.length) { mixer = new THREE.AnimationMixer(model); mixer.clipAction(gltf.animations[0]).play(); }
-        return { root, tick: (t, dt) => mixer?.update(dt) };
-      } catch (err) {
-        console.warn(`[MINGZHU] 模型加载失败，改用代码占位：${def.model}`, err);
-      }
-    }
-    return buildFigure(def);
+    const figure = makeModel(def, { independentMaterials: true });
+    await figure.ready;
+    return figure;
   }
 
   shakeBox(power = 1) {
@@ -807,11 +786,14 @@ export class Stage {
   _disposeExhibit() {
     if (!this.exhibit) return;
     this.scene.remove(this.exhibit.group);
+    const body = this.exhibit.figure.root.getObjectByName('body');
+    if (body) body.removeFromParent();
     this.exhibit.group.traverse((o) => {
       o.geometry?.dispose?.();
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       ms.forEach((m) => { m.map?.dispose?.(); m.dispose?.(); });
     });
+    this.exhibit.figure.dispose();
     this.exhibit = null;
   }
 
