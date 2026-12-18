@@ -16,14 +16,17 @@ USE = {'listen_2036': 'deyun', 'speak_2036': 'deyun', 'ssr_cyber': 'deyun', 'rea
 SEED = {}          # 哪句不满意，就在这里换个种子，例如 'ai/cloud': 7
 SYS_DESIGN, SYS_REF = 'child, high pitch', '欢迎来到明珠宇宙。本系统即将开始播报，请各位坐稳扶好。'
 
+BOX = {   # 四盒的衔接句，接在她本人原声的前后，由 voice_join.py 拼成一条
+    'ai/v2_talk': '刚认识的前三分钟，我基本不说话，大家都以为我是高冷静音款。其实班主任早就看穿了。',
+    'ai/v2_eat': '别看我十一点准时睡觉，吃什么都行。唯独碰到折耳根，我会瞬间暴走。',
+    'ai/v2_run': '我不是什么自律大神。',
+    'ai/v2_mind_a': '你看我在安静发呆，其实脑子里，正在开丢脸复盘会。',
+    'ai/v2_mind_b': '算了，看个视频。天晴了！',
+}
 def lines():
-    s = (ROOT / 'js/config.js').read_text('utf-8'); out = {}
+    s = (ROOT / 'js/config.js').read_text('utf-8'); out = dict(BOX)
     for line, name in re.findall(r"line: '([^']+)', voice: 'assets/voice/(ai/\w+)\.mp3'", s): out[name] = line
-    for name, line in re.findall(r"voice: 'assets/voice/(ai/\w+)\.mp3', ai: true,\s+line: '([^']+)'", s): out[name] = line
     for name, text in re.findall(r"sys\('(\w+)', '([^']+)'\)", s): out['sys/' + name] = text
-    for i, n, h in re.findall(r"id: '([\w-]+)', world.*?name: '([^']+)'.*?hint: '([^']+)'", s, re.S):
-        k = i.replace('-', '_'); out['sys/hint_' + k] = h
-        if 'ssr' not in i: out['sys/open_' + k] = f'恭喜，拆出{n}一只。'
     return out
 def call(fields, audio=None):
     b = uuid.uuid4().hex; body = b''

@@ -1,28 +1,26 @@
-/* 流程编排：开场 → 货架 → 选盒摇盒 → 拆盒 → 把玩 → 配对解锁 → 端盒 → 复刻 */
-import { AUDIO, VOICE, PERSON, SITE, WORLDS, CORES, BOXES, UGC, SYS, sysOf } from './config.js';
+/* 流程编排：第一印象 → 货架（四种包装）→ 摇盒 → 拆盒 → 看内核、听她说 → 完整的她 → 轮到访客 */
+import { AUDIO, VOICE, PERSON, BOXES, UGC, SYS } from './config.js';
 import { Stage } from './stage.js';
 import { Sound } from './audio.js';
 import { makePoster } from './poster.js';
 import { AvatarView, readTraits, TRAITS, OPTIONS, LOOK0 } from './avatar.js';
-import { wait, isTouch } from './util.js';
+import { wait, isTouch, phrases } from './util.js';
 import { setFigureAccent } from './figure.js';
-import { shootPortraits } from './portraits.js';
+import { loadArt } from './portraits.js';
 import { fontsReady } from './fonts.js';
 import { EGG_TEXT } from './eggs.js';
 
 const $ = (s) => document.querySelector(s);
 const body = document.body;
 const sound = new Sound();
-const STORE = 'mingzhu-verse.collected.v1';
+const STORE = 'mingzhu-verse.opened.v2';
 const isWide = () => innerWidth > 760;
-const HUE = { listen: '#4fc9f7', eat: '#ffbf4d', speak: '#ff7f86', ssr: '#49d7ab' };
 
 /* 开场珍珠跳着的时候，把字体和立绘备好，再搭 3D 舞台 */
 setFigureAccent(0xffb52e);
 await fontsReady(EGG_TEXT);
-const art = await shootPortraits().catch((err) => { console.error('立绘渲染失败', err); return null; });
-const pic = (kind, id) => (art ? art[kind][id].toDataURL() : '');
-const FACE = Object.fromEntries(BOXES.map((b) => [b.id, pic('bust', b.id)]));
+const art = { ...await loadArt().catch((err) => { console.error('包装图没取到', err); return {}; }), labels: BOXES.map((b) => b.surface) };
+const FACE = Object.fromEntries(BOXES.map((b) => [b.id, `assets/img/face/${b.id}.webp?v=36`]));      // 头像，模型拍的
 
 const store = {
   load() { try { return new Set(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch { return new Set(); } },
@@ -30,11 +28,8 @@ const store = {
 };
 
 const state = {
-  world: 'cyber',
   mode: 'intro',
-  collected: store.load(),
-  drawn: { cyber: new Set(), y2036: new Set() },
-  forceSSR: false,
+  collected: store.load(),       // 已经拆开的盒子
   pending: null,
   current: null,
   busy: false,
@@ -42,16 +37,11 @@ const state = {
   bubbleTimer: 0,
   pokeN: 0,
   shakeN: 0,
-  after: null,
 };
 
 const setMode = (m) => { state.mode = m; body.dataset.mode = m; syncMusic(); };
-/* 现实里的她（现实卡、结尾页、海报页）放电台配乐，其余时候放主舞台配乐 */
-function syncMusic() {
-  const real = state.mode === 'inspect' && document.querySelector('.p-tabs .on')?.dataset.tab === 'real' && pairUnlocked(state.current.core);
-  sound.music(document.querySelector('.sheet.on') || real ? 'radio' : state.mode === 'intro' ? null : 'stage');
-}
-const pairUnlocked = (core) => BOXES.filter((b) => b.core === core).every((b) => state.collected.has(b.id));
+/* 结尾页、通行证页放安静的电台配乐，其余时候放主舞台配乐 */
+function syncMusic() { sound.music(document.querySelector('.sheet.on') ? 'radio' : state.mode === 'intro' ? null : 'stage'); }
 
 /* ======================================================================
    3D 舞台
@@ -89,47 +79,34 @@ const stage = new Stage($('#gl'), {
    开场
    ====================================================================== */
 const intro = $('#intro');
-if (art) intro.querySelectorAll('[data-cast]').forEach((el) => {
-  const ids = BOXES.filter((b) => b.world === el.dataset.cast && b.rarity !== 'SSR').map((b) => b.id);
-  el.innerHTML = [ids[1], ids[2], ids[0]].map((id) => `<img src="${pic('body', id)}" alt="">`).join('');
-});
 requestAnimationFrame(() => intro.classList.add('ready'));
-// 访客还在选宇宙的时候，先把音乐和欢迎语取回来，点进去就能响
-setTimeout(() => { fetch(AUDIO.music.stage.src).then((r) => r.arrayBuffer()).catch(() => {}); [SYS.enter_cyber, SYS.enter_y2036].forEach((l) => l.src && sound.loadVoice(l.src)); }, 300);
+// 访客还在看第一眼的时候，先把音乐和第一盒的声音取回来
+setTimeout(() => { fetch(AUDIO.music.stage.src).then((r) => r.arrayBuffer()).catch(() => {}); sound.loadVoice(BOXES[0].hotspots[0].voice); }, 300);
 
-intro.querySelectorAll('[data-enter]').forEach((btn) => btn.addEventListener('click', () => enter(btn.dataset.enter)));
-
-async function enter(world) {
+$('#enter').addEventListener('click', enter);
+async function enter() {
   if (intro.classList.contains('leaving')) return;
   sound.unlock();
-  sound.setWorld(world);
   sound.toggle();
-  intro.dataset.pick = world;
   intro.classList.add('leaving');
-  applyWorld(world);
-  stage.jumpToWorld(world);
-  await wait(520);
-  sound.whoosh(world);
+  stage.start();
+  await wait(420);
+  sound.whoosh('cyber');
   intro.classList.add('gone');
   setMode('shelf');
   renderShelfCopy();
-  wait(700).then(() => { if (state.mode === 'shelf') announce(SYS[`enter_${state.world}`]); });
-  warmVoices(world);
+  warm();
   nudgeSoon();
   await wait(1300);
   intro.remove();
 }
 
-/* 这个宇宙用得到的播报先取回来，播的时候不卡。等音乐先下完一会儿，再一个一个取，不和按钮、音乐抢网 */
-let warmId = 0;
-async function warmVoices(world) {
-  const id = ++warmId;
-  await new Promise((r) => setTimeout(r, 4000));
-  if (world === 'cyber') ['ssr', 'ban', 'zhu', 'sleep', 'noroot', 'math', 'hush'].forEach((n) => { new Image().src = `assets/img/cyber/${n}.webp`; });
-  else ['show', 'harbour'].forEach((n) => { new Image().src = `assets/img/y2036/${n}.webp`; });
-  const B = BOXES.filter((b) => b.world === world);
-  const list = [...B.flatMap((b) => [sysOf('hint', b).src, b.rarity === 'SSR' ? SYS.ssr.src : sysOf('open', b).src, b.voice]), ...B.flatMap((b) => b.hotspots.map((h) => h.voice)), ...Object.values(SYS).map((l) => l.src)];
-  for (const src of new Set(list)) { if (id !== warmId) return; if (src) await sound.loadVoice(src); }
+/* 台词和播报先取回来，播的时候不卡。等音乐先下完一会儿，再一个一个取，不和按钮、音乐抢网 */
+async function warm() {
+  await wait(4000);
+  for (const src of new Set([...BOXES.flatMap((b) => [b.hint.src, ...b.hotspots.map((h) => h.voice)]), ...Object.values(SYS).map((l) => l.src)])) if (src) await sound.loadVoice(src);
+  // 电脑上顺手把模型也取回来（每款 2 MB 多），手机省流量，拆到再下
+  if (!isTouch() && isWide()) for (const b of BOXES) await fetch(b.model).then((r) => r.arrayBuffer()).catch(() => {});
 }
 /* 在货架前站着不动半分钟，系统会催一句，最多催两次 */
 let nudgeTimer = 0, nudges = 0;
@@ -144,79 +121,21 @@ function nudgeSoon() {
 addEventListener('pointerdown', () => { if (state.mode !== 'intro') nudgeSoon(); });
 
 /* ======================================================================
-   世界
+   冷暖两套配色：没拆是冷蓝，拆开变暖
    ====================================================================== */
-function applyWorld(world) {
-  state.world = world;
+function setTone(world) {
   body.dataset.world = world;
-  sound.setWorld(world);
   document.querySelector('meta[name="theme-color"]').content = world === 'cyber' ? '#1b2fff' : '#ffe6c8';
-  $('#switch').querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.world === world)));
 }
-
 function renderShelfCopy() {
-  const w = WORLDS[state.world];
-  $('#scTitle').textContent = w.headline;
-  $('#scTag').textContent = '摇一摇，看看掉出哪个明珠';
+  const left = BOXES.length - state.collected.size;
+  $('#scTitle').textContent = left ? '包装上，她是这样的' : '四层都拆开了';
+  $('#scTag').textContent = left === 4 ? '选一盒，拆开看看是不是' : left ? `还有 ${left} 盒没拆` : '可以重新拆，也可以看看完整的她';
 }
-
-async function changeWorld(world) {
-  if (world === state.world || state.busy || state.mode === 'intro') return;
-  state.busy = true;
-  closeSheets();
-  hideBubble();
-  clearHotspots();
-  sound.toggle();
-  sound.setWorld(world);
-  sound.whoosh(world);
-  const cur = $('#curtain');
-  cur.className = world;
-  $('#cName').textContent = WORLDS[world].name;
-  cur.style.visibility = 'visible';
-  const inFrames = [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)' }];
-  await cur.animate(inFrames, { duration: 620, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' }).finished;
-  if (state.pending && state.mode === 'focus') state.drawn[state.world].delete(state.pending.id);
-  state.pending = null;
-  state.current = null;
-  applyWorld(world);
-  stage.jumpToWorld(world);
-  setMode('shelf');
-  renderShelfCopy();
-  renderDex(state.fresh);
-  state.fresh = null;
-  await wait(380);
-  const outFrames = [{ clipPath: 'circle(75% at 50% 50%)', opacity: 1 }, { clipPath: 'circle(75% at 50% 50%)', opacity: 0 }];
-  await cur.animate(outFrames, { duration: 500, easing: 'ease-out', fill: 'forwards' }).finished;
-  cur.style.visibility = 'hidden';
-  cur.getAnimations().forEach((a) => a.cancel());
-  state.busy = false;
-  warmVoices(world);
-  announce(SYS[`enter_${world}`]);
-}
-
-$('#switch').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => changeWorld(b.dataset.world)));
 
 /* ======================================================================
    选盒 → 摇 → 拆
    ====================================================================== */
-function draw(world) {
-  const list = BOXES.filter((b) => b.world === world);
-  const ssrDef = list.find((b) => b.rarity === 'SSR');
-  if (state.forceSSR) {
-    state.forceSSR = false;
-    body.classList.remove('force-ssr');
-    state.drawn[world].add(ssrDef.id);
-    return ssrDef;
-  }
-  let pool = list.filter((b) => !state.drawn[world].has(b.id));
-  if (!pool.length) { state.drawn[world].clear(); pool = list; }
-  const regs = pool.filter((b) => b.rarity !== 'SSR');
-  const ssrIn = pool.includes(ssrDef);
-  const pick = (ssrIn && (Math.random() < SITE.ssrRate || !regs.length)) ? ssrDef : regs[Math.floor(Math.random() * regs.length)];
-  state.drawn[world].add(pick.id);
-  return pick;
-}
-
 let typeTimer = 0;
 function typeInto(el, text, speed = 32) {
   clearInterval(typeTimer);
@@ -231,16 +150,19 @@ function typeInto(el, text, speed = 32) {
 async function pickBox(i) {
   state.busy = true;
   sound.tick();
-  const def = draw(state.world);
+  const def = BOXES[i];
   sound.stopVoice();
   state.pending = def;
   state.shakeN = 0;
   setMode('focus');
   $('#fHint').textContent = '';
+  $('#fFace').textContent = def.surface;
   if (!window.DeviceMotionEvent?.requestPermission) listenMotion();
   resetHold();
+  const slow = setTimeout(() => { if (state.mode === 'focus') $('#fHint').textContent = '她在路上了，稍等一下'; }, 3200);   // 模型下载慢时给个交代
   await stage.focus(i, def);
-  if (state.mode === 'focus') typeInto($('#fHint'), def.hint, 34);
+  clearTimeout(slow);
+  if (state.mode === 'focus') typeInto($('#fHint'), def.hint.text, 34);
   state.busy = false;
 }
 
@@ -254,7 +176,7 @@ function shakeNow() {
   sound.shake();
   if (!state.pending || state.mode !== 'focus') return;
   // 第一下念线索；摇个没完就提醒一句；中间几下只响盒子
-  const n = state.shakeN++, line = n % 4 === 3 ? SYS.shake_again : sysOf('hint', state.pending);
+  const n = state.shakeN++, line = n % 4 === 3 ? SYS.shake_again : state.pending.hint;
   typeInto($('#fHint'), line.text, 40);
   if (n % 4 === 0 || n % 4 === 3) { sound.stopVoice(); setTimeout(() => { if (state.mode === 'focus') announce(line, false); }, 650); }
 }
@@ -290,10 +212,7 @@ addEventListener('pointermove', (e) => {
   if (swing.turns.length >= 2) { swing.turns = []; shakeNow(); }
 });
 ['pointerup', 'pointercancel'].forEach((n) => addEventListener(n, () => { swing = null; }));
-$('#btnBack').addEventListener('click', () => {
-  if (state.pending) state.drawn[state.world].delete(state.pending.id);
-  backToShelf();
-});
+$('#btnBack').addEventListener('click', backToShelf);
 
 /* 长按拆盒：按住蓄力，松手回弹 */
 const hold = $('#btnOpen');
@@ -305,7 +224,7 @@ function renderHold() {
   hold.classList.toggle('holding', holdOn);
 }
 function holdLoop(now) {
-  const dt = Math.min(0.05, (now - holdLast) / 1000);
+  const dt = Math.max(0, Math.min(0.25, (now - holdLast) / 1000));
   holdLast = now;
   holdP = Math.max(0, Math.min(1, holdP + (holdOn ? dt / 1 : -dt / 0.35)));
   renderHold();
@@ -346,7 +265,8 @@ async function openBox() {
     ssrPause: () => { sound.ssrPause(); ssrEl.className = 'on'; },
     burst: () => {
       sound.burst(ssr);
-      flash(ssr ? 0.95 : state.world === 'cyber' ? 0.5 : 0.35);
+      flash(0.95);
+      setTone('y2036');
       if (ssr) {
         ssrEl.className = 'on show';
         setTimeout(() => { ssrEl.className = 'on show out'; }, 1900);
@@ -363,13 +283,8 @@ async function openBox() {
   setDrawer(false);
   framePanel();
   collect(def);
-  // 先报幕，再轮到她开口；中途戳了别的就不抢话
-  const free = () => state.current === def && state.mode === 'inspect' && state.bubbleIdx < 0;
-  setTimeout(async () => {
-    if (!free()) return;
-    const ms = await announce(ssr ? SYS.ssr : sysOf('open', def), false);
-    setTimeout(() => { if (free()) say(0); }, ms ? ms + 150 : 300);
-  }, ssr ? 2400 : 700);
+  // 看清楚她是谁，再开口；中途戳了别的就不抢话
+  setTimeout(() => { if (state.current === def && state.mode === 'inspect' && state.bubbleIdx < 0) say(0); }, ssr ? 2000 : 900);
   state.busy = false;
 }
 
@@ -386,12 +301,12 @@ async function backToShelf() {
   state.fresh = null;
   state.current = null;
   state.pending = null;
-  await stage.backToShelf();
+  await stage.backToShelf({ swap: () => setTone('cyber') });
   state.busy = false;
 }
 
-$('#btnAgain').addEventListener('click', backToShelf);
-$('#btnOther').addEventListener('click', () => changeWorld(state.world === 'cyber' ? 'y2036' : 'cyber'));
+$('#btnAgain').addEventListener('click', () => { if (state.collected.size < BOXES.length) backToShelf(); else { sound.tick(); openFinale(); } });
+$('#btnHear').addEventListener('click', () => { sound.tick(); setDrawer(false); say(0, true); });
 
 /* ======================================================================
    把玩：热点 + 语音气泡
@@ -423,20 +338,8 @@ async function announce(line, caption = true) {
   return ms;
 }
 
-/* 赛博纪元的全息弹窗：戳一下就在人旁边投出来 */
-const holo = $('#holo');
-let holoTimer = 0;
-function showHolo(card, ms = 3600, right = false) {
-  clearTimeout(holoTimer);
-  if (!card) { holo.className = ''; return; }
-  const im = holo.firstElementChild;
-  im.onload = () => { holo.className = ''; void holo.offsetWidth; holo.className = `on ${card}${right ? ' rt' : ''}`; };
-  im.src = `assets/img/${state.world}/${card}.webp`;
-  holoTimer = setTimeout(() => { holo.className = ''; }, ms);
-}
-
 /* 说一句话。有配音时：气泡晚 0.3 秒出来，逐字跟着人声走，说完闪一下再收。
-   前后有系统播报的，气泡先变成深色显示播报，再换回她的话 */
+   一条音频分几段的（parts），字幕跟着一段一段换；AI 复刻的段落带标注，她本人的原声不带 */
 function say(idx, zoom = false) {
   const def = state.current;
   if (!def) return;
@@ -464,32 +367,22 @@ function say(idx, zoom = false) {
       if (i >= chars.length) clearInterval(typeTimer);
     }, ms / chars.length);
   };
-  const end = () => { bubble.classList.add('done'); later(1500, () => { hideBubble(); afterTalk(); }); };
-  sound.speak(h.line, h.voice, h.pre, h.post).then((r) => {
+  const end = () => { bubble.classList.add('done'); later(1500, hideBubble); };
+  sound.speak(h.line, h.voice).then((r) => {
     if (!alive() || !r) return;
-    const main = r.main || h.line.length * 58 + 3200;
-    showHolo(h.card, r.lead + main + 900, zoom && h.pos[0] > 0.1);   // 投在人让出来的那一侧
-    const pre = r.lead && SYS[h.pre]?.text, post = r.tail && SYS[h.post]?.text;
-    if (pre) type(pre, Math.max(600, r.lead - 700), 'sys');
-    later(r.lead + 300, () => {
-      type(h.line, Math.min(main - 700, h.line.length * 170), h.ai && r.voiced && 'ai');
-      later(main - 350, () => {
-        if (!post) { end(); return; }
-        type(post, Math.max(600, r.tail - 600), 'sys');
-        later(r.tail + 200, end);
-      });
-    });
+    const parts = r.voiced && h.parts || [{ from: 0, ms: r.main || h.line.length * 58 + 3200, text: h.line, ai: h.ai }];
+    const t0 = performance.now();
+    const go = (k) => {
+      const p = parts[k], next = parts[k + 1];
+      type(p.text, Math.min(Math.max(500, p.ms - 500), p.text.length * 190), p.ai && r.voiced && 'ai');
+      if (next) later(next.from - (performance.now() - t0), () => go(k + 1));
+      else later(p.ms - 200, end);
+    };
+    later(250, () => go(0));
   });
-}
-/* 她说完之后补一条播报，比如配对成功 */
-function afterTalk() {
-  const line = state.after;
-  state.after = null;
-  if (line && state.mode === 'inspect') announce(line);
 }
 function hideBubble() {
   bubble.classList.remove('on', 'done', 'sys', 'ai');
-  showHolo(null);
   state.bubbleIdx = -1;
   state.sayJob = null;
   clearInterval(typeTimer);
@@ -519,69 +412,28 @@ function placeBubble(p) {
    档案面板
    ====================================================================== */
 function fillPanel(def) {
-  const rar = $('#pRar');
-  rar.textContent = def.rarity === 'SSR' ? '隐藏款' : '常规款';
-  rar.classList.toggle('ssr', def.rarity === 'SSR');
-  $('#pCore').textContent = `人格核心 · ${CORES[def.core].name}`;
-  $('#pName').textContent = def.name;
-  $('#pDoss').textContent = def.dossier;
-  const ul = $('#pStats');
-  ul.innerHTML = def.stats.map(([k, v]) => `<li><span>${k}</span><span class="v">${v}</span><span class="meter" style="--v:0"></span></li>`).join('');
-  setTimeout(() => ul.querySelectorAll('.meter').forEach((m, i) => m.style.setProperty('--v', def.stats[i][1])), 700);
-  setTab('verse');
-  renderReal(def);
+  $('#pWhen').textContent = def.when;
+  $('#pFace').textContent = def.surface;
+  $('#pName').textContent = def.core;
+  $('#pStory').textContent = def.story;
+  $('#pEcho').innerHTML = phrases(def.echo);
 }
-
-/* 001 现实卡：包装背面的说明书 */
-const manual = ({ title, spec, use, warn }, no) => `<div class="man"><div class="man-h"><small>人类使用说明书 · 001-${no}</small><h3>${title}</h3></div>
-  <dl><dt>出厂规格</dt><dd>${spec}</dd><dt>最佳用法</dt><dd>${use}</dd><dt class="w">危险警告</dt><dd>${warn}</dd></dl>
-  <div class="man-f" aria-hidden="true"><i class="bar"></i><b>严禁点<br>折耳根</b></div></div>`;
-const MAN_NO = { eat: 'A', listen: 'B', speak: 'C', ssr: 'D' };
-
-function renderReal(def) {
-  const core = CORES[def.core];
-  const pane = $('#pReal');
-  if (pairUnlocked(def.core)) {
-    pane.innerHTML = `<div class="real">${manual(core.reality, MAN_NO[def.core])}${core.reality.voice ? `<button class="btn" id="playReal">${core.reality.ai ? '听听这句' : '听她自己说'}${core.reality.ai ? '<i class="tag">AI 复刻</i>' : ''}</button><p class="said" id="said"></p>` : ''}</div>`;
-    pane.querySelector('#playReal')?.addEventListener('click', () => { hideBubble(); sound.speak('', core.reality.voice); pane.querySelector('#said').textContent = `“${core.reality.line}”`; });
-  } else {
-    const other = BOXES.find((b) => b.core === def.core && b.world !== def.world);
-    const ow = WORLDS[other.world].name.split(' ')[0];
-    pane.innerHTML = `<div class="real"><h3>还差另一个她</h3><p>「${core.name}」的她，在${ow}宇宙还有一款。拆到那一款，就能解锁她的人类使用说明书。</p><button class="btn" id="goPair">去${ow}找她</button></div>`;
-    pane.querySelector('#goPair').addEventListener('click', () => changeWorld(other.world));
-  }
-}
-
-function setTab(tab) {
-  document.querySelectorAll('.p-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-  document.querySelectorAll('.p-pane').forEach((p) => p.classList.toggle('on', p.dataset.pane === tab));
-  syncMusic();
-}
-document.querySelectorAll('.p-tabs button').forEach((b) => b.addEventListener('click', () => { sound.toggle(); setTab(b.dataset.tab); }));
 
 /* ======================================================================
-   收集与图鉴
+   进度
    ====================================================================== */
 function collect(def) {
-  const had = state.collected.has(def.id);
   state.collected.add(def.id);
   store.save(state.collected);
   renderDex();
   state.fresh = def.id;
-  if (!had && pairUnlocked(def.core)) {
-    renderReal(def);
-    setTimeout(() => {
-      toast(`集齐一对「${CORES[def.core].name}」，解锁人类使用说明书`);
-      sound.unlock001();
-      state.after = SYS.pair;
-    }, def.rarity === 'SSR' ? 3000 : 1500);
-  }
+  $('#btnAgain').textContent = state.collected.size < BOXES.length ? '再拆一盒' : '看看完整的她';
 }
 
 function renderDex(popId) {
   $('#dex').innerHTML = BOXES.map((b) => {
     const has = state.collected.has(b.id);
-    return `<span class="slot${has ? ' has' : ''}${b.rarity === 'SSR' ? ' ssr' : ''}${b.id === popId ? ' pop' : ''}" style="--c:${HUE[b.core]}" title="${has ? b.name : '还没拆到'}">${has ? `<img src="${FACE[b.id]}" alt="${b.name}">` : '?'}</span>`;
+    return `<span class="slot${has ? ' has' : ''}${b.id === popId ? ' pop' : ''}" style="--c:${b.hue}" title="${has ? b.core : b.surface}">${has ? `<img src="${FACE[b.id]}" alt="${b.core}">` : '?'}</span>`;
   }).join('');
   $('#cntBox').textContent = state.collected.size;
 }
@@ -597,7 +449,7 @@ function toast(msg, ms = 3200, sys = false) {
 }
 
 /* ======================================================================
-   端盒：真人页
+   结尾：完整的她
    ====================================================================== */
 function openFinale() {
   if (state.mode === 'intro') return;
@@ -607,51 +459,32 @@ function openFinale() {
   photo.innerHTML = '';
   const im = new Image();
   im.alt = PERSON.name;
-  im.src = PERSON.photo || FACE['y2036-eat'];       // 没放照片时用手办头像
-  im.classList.toggle('toon', !PERSON.photo);
+  im.src = PERSON.photo || 'assets/img/face/mingzhu.webp?v=36';       // 没放照片时用她本人的模型
   photo.appendChild(im);
   $('#fnName').textContent = PERSON.name;
-  $('#fnIntro').innerHTML = PERSON.intro.map((l) => `<li>${l}</li>`).join('');
-  // 双子卡槽：正面是同一颗核心的两款，翻过来是说明书
-  $('#fnCards').innerHTML = ['eat', 'listen', 'speak', 'ssr'].map((k) => {
-    const two = BOXES.filter((x) => x.core === k);
-    return `<div class="mc" role="button" tabindex="0" aria-label="翻开${CORES[k].name}的说明书" style="--c:${HUE[k]}"><div class="mc-in">
-      <div class="mc-a"><div class="twin">${two.map((x) => `<span><img src="${FACE[x.id]}" alt="${x.name}"></span>`).join('<i></i>')}</div><b>${CORES[k].name}</b><p>${two.map((x) => x.name).join('<br>')}</p><em>点一下，看说明书</em></div>
-      <div class="mc-b">${manual(CORES[k].reality, MAN_NO[k])}</div></div></div>`;
-  }).join('');
-  $('#fnNote').textContent = `${VOICE.ai ? '带“AI 复刻”标注的台词，经韩明珠本人同意，由 AI 模仿她的声音念出；其余台词是她本人录的。' : ''}${VOICE.sys ? '系统播报是 AI 声音。' : ''}${VOICE.ai || VOICE.sys ? 'AI 语音由 OmniVoice 生成，其中用到 Boson Higgs Audio 2 和 Meta Llama 3 的技术，仅作非商业用途。' : ''}赛博纪元的城市和两个宇宙的弹窗画面，由组员用 AI 生成后修改。`;
+  $('#fnFace').textContent = PERSON.surface;
+  $('#fnCards').innerHTML = BOXES.map((b) => `<li style="--c:${b.hue}"><img src="${FACE[b.id]}" alt=""><div><s>${b.surface}</s><b>${b.core}</b><p>${phrases(b.echo)}</p></div></li>`).join('');
+  $('#fnNote').textContent = `${VOICE.ai ? '带“AI 复刻”标注的台词，经韩明珠本人同意，由 AI 模仿她的声音念出；其余台词是她本人录的。' : ''}${VOICE.sys ? '系统播报是 AI 声音。' : ''}${VOICE.ai || VOICE.sys ? 'AI 语音由 OmniVoice 生成，其中用到 Boson Higgs Audio 2 和 Meta Llama 3 的技术，仅作非商业用途。' : ''}背景里的城市由组员用 AI 生成后修改。`;
   $('#fnClose').textContent = PERSON.closing;
+  $('#fnSay').textContent = PERSON.note;
   const qr = $('#fnQr');
-  qr.innerHTML = '';
-  if (PERSON.qr) { const q = new Image(); q.alt = '微信二维码'; q.src = PERSON.qr; qr.appendChild(q); }
-  else qr.textContent = '放二维码';             // 明确的占位，不伪造二维码
-  $('#fnQrHint').textContent = PERSON.qrHint;
+  qr.hidden = !PERSON.qr;                        // 没放微信二维码就不显示这一格
+  if (PERSON.qr) { qr.innerHTML = `<img alt="微信二维码" src="${PERSON.qr}">`; $('#fnQrHint').textContent = PERSON.qrHint; }
   $('#finale').classList.add('on');
   syncMusic();
   $('#finale').scrollTop = 0;
   if (PERSON.voice) {
-    photo.onclick = () => sound.speak('', PERSON.voice);
     sound.loadVoice(PERSON.voice);
-    clearTimeout(byeTimer);
-    byeTimer = setTimeout(async () => {
-      const here = () => $('#finale').classList.contains('on');
-      const ms = here() ? await announce(SYS.take) : 0;
-      byeTimer = setTimeout(() => { if (here()) photo.onclick(); }, ms + 250);
-    }, 700);
+    photo.onclick = async () => { const r = await sound.speak('', PERSON.voice); toast(`“${PERSON.bye}”`, (r?.main || 4000) + 800); };
   }
 }
-let byeTimer = 0;
-
-const flipCard = (e) => { const c = e.target.closest('.mc'); if (c) { c.classList.toggle('on'); sound.toggle(); } };
-$('#fnCards').addEventListener('click', flipCard);
-$('#fnCards').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipCard(e); } });
 $('#btnTake').addEventListener('click', () => { sound.tick(); openFinale(); });
 
 /* ======================================================================
    UGC 复刻
    ====================================================================== */
-const ugc = { tags: [], skin: 'cyber', file: null, look: { ...LOOK0 }, traits: [], view: null };
-const ugTags = () => (ugc.tags.length ? ugc.tags : [UGC.tags.find((t) => t.trait === ugc.traits[0]) || UGC.tags[2]]);
+const ugc = { tags: [], skin: 'cyber', file: null, look: { ...LOOK0 }, traits: [], view: null, photo: null };
+const ugTags = () => (ugc.tags.length ? ugc.tags : [UGC.tags.find((t) => t.trait === ugc.traits[0]) || UGC.tags[0]]);
 let moldTimer = 0;
 /* 长相、标签、描述任何一样变了，就重新捏一次 */
 function mold(soon = 0) {
@@ -660,7 +493,8 @@ function mold(soon = 0) {
     if (!$('#ugc').classList.contains('on')) return;
     ugc.view ??= new AvatarView($('#ugGl'));
     ugc.traits = readTraits(ugc.tags.map((t) => t.trait), $('#ugWords').value);
-    ugc.view.set({ look: ugc.look, traits: ugc.traits, world: ugc.skin });
+    $('#ugBox').classList.add('load');
+    ugc.ready = ugc.view.set({ look: ugc.look, traits: ugc.traits, world: ugc.skin, photo: ugc.photo }).then(() => { $('#ugBox').classList.remove('load'); });
     ugc.view.start();
     $('#ugBox').dataset.skin = ugc.skin;
     const said = readTraits([], $('#ugWords').value).filter((k) => ugc.traits.includes(k));
@@ -669,14 +503,14 @@ function mold(soon = 0) {
 }
 $('#ugName').addEventListener('input', () => { $('#ugNick').textContent = $('#ugName').value.trim() || '你的名字'; });
 $('#ugWords').addEventListener('input', () => mold(450));
-$('#ugTags').innerHTML = UGC.tags.map((t, i) => `<button type="button" data-i="${i}">${t.label}</button>`).join('');
+$('#ugTags').innerHTML = UGC.tags.map((t, i) => `<button type="button" data-i="${i}">${t.face}，<b>${t.core}</b></button>`).join('');
 $('#ugTags').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const t = UGC.tags[+b.dataset.i];
   const k = ugc.tags.indexOf(t);
   if (k >= 0) ugc.tags.splice(k, 1);
-  else { if (ugc.tags.length >= 3) { toast('最多选 3 个标签'); return; } ugc.tags.push(t); }
+  else { if (ugc.tags.length >= 3) { toast('最多选三条'); return; } ugc.tags.push(t); }
   sound.tick();
   [...$('#ugTags').children].forEach((el) => el.classList.toggle('on', ugc.tags.includes(UGC.tags[+el.dataset.i])));
   mold();
@@ -690,7 +524,7 @@ $('.ug-skin').addEventListener('click', (e) => {
   mold();
 });
 /* 手动微调 */
-const KNOB = { hair: '发型', fringe: '刘海', glasses: '眼镜', hairColor: '发色', skin: '肤色', cloth: '衣服' };
+const KNOB = { hair: '发型', fringe: '刘海', glasses: '眼镜', hairColor: '发色', skin: '肤色', cloth: '外套', pants: '裤子' };
 function renderKnobs() {
   $('#ugKnobs').innerHTML = Object.entries(KNOB).map(([k, name]) => {
     const color = typeof OPTIONS[k][0] === 'string', now = ugc.look[k];
@@ -715,21 +549,30 @@ $('#ugPhoto').addEventListener('change', async (e) => {
   ugc.file = file;
   $('#ugPhotoName').textContent = '换一张照片';
   seen.textContent = '正在看照片…第一次要多等几秒';
+  const tick = setInterval(async () => { const A = await import('./faceai.js'); if (job === photoJob && !A.isReady() && /^正在/.test(seen.textContent)) seen.textContent = `正在下载识别工具 ${A.progress()}%，只有第一次要等`; }, 500);
   $('#ugBox').classList.add('busy');
   try {
     const r = await (await import('./face.js')).readFace(file);
     if (job !== photoJob) return;
+    clearInterval(tick);
     if (!r.ok) { seen.textContent = r.why === 'open' ? '这张照片打不开，换成 JPG 或 PNG 试试。' : '没找到正脸。换一张正面、亮一点的，或者在下面自己捏。'; $('#ugMore').open = true; return; }
-    ugc.seen = r.look;
-    ugc.look = { ...ugc.look, ...r.look };
-    const nm = (k) => OPTIONS[k].find((o) => o[0] === ugc.look[k])[1];
-    seen.textContent = `看到了：${nm('hair')}、${nm('fringe')}、${nm('glasses')}，${r.look.cloth ? '发色、肤色和衣服颜色' : '发色和肤色'}也照着配了。头发扎起来的，在下面改一下发型。`;
-    renderKnobs(); mold();
+    const put = async (r) => {
+      ugc.seen = r.look; ugc.photo = r.photo;
+      ugc.look = { ...ugc.look, ...r.look };
+      const nm = (k) => OPTIONS[k].find((o) => o[0] === ugc.look[k])[1];
+      seen.textContent = `照着你的脸捏好了：${(await import('./facemold.js')).describe(r.photo).join('、')}，${nm('hair')}、${nm('fringe')}${r.look.glasses === 'none' ? '' : `、${nm('glasses')}`}。头发不对的话，在下面改一下。`;
+      renderKnobs(); mold();
+    };
+    await put(r);
     sound.toggle();
+    if (r.quick) {      // 先用小模型捏的。准的下好以后，没改过发型、还没打印就自动换上
+      const before = JSON.stringify(ugc.look); seen.textContent += '更准的识别还在下载，好了会自动再捏一次。';
+      import('./faceai.js').then((m) => m.load()).then(() => import('./face.js')).then((m) => m.readFace(file)).then((b) => { if (b.ok && !b.quick && job === photoJob && before === JSON.stringify(ugc.look) && !$('#ugc').classList.contains('done')) return put(b); seen.textContent = seen.textContent.replace('更准的识别还在下载，好了会自动再捏一次。', ''); }).catch(() => { seen.textContent = seen.textContent.replace('更准的识别还在下载，好了会自动再捏一次。', ''); });
+    }
   } catch (err) {
     console.error('照片识别失败', err);
     if (job === photoJob) { seen.textContent = '识别工具没下载完整，检查网络后重新选一次照片，或者在下面自己捏。'; $('#ugMore').open = true; }
-  } finally { if (job === photoJob) $('#ugBox').classList.remove('busy'); e.target.value = ''; }
+  } finally { clearInterval(tick); if (job === photoJob) $('#ugBox').classList.remove('busy'); e.target.value = ''; }
 });
 $('#ugForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -738,7 +581,7 @@ $('#ugForm').addEventListener('submit', async (e) => {
   go.disabled = true;
   go.textContent = '正在打印…';
   try {
-    clearTimeout(moldTimer); mold(); await wait(60);
+    clearTimeout(moldTimer); mold(); await wait(60); await ugc.ready;
     $('#ugImg').src = await makePoster({ name: $('#ugName').value, words: $('#ugWords').value, file: ugc.file, tags: ugTags(), skin: ugc.skin, figure: ugc.view.shot() });
     $('#ugSave').textContent = isWide() ? '右键保存图片，发给朋友' : '长按图片保存，发到朋友圈';
     $('#ugc').classList.add('done');
@@ -750,12 +593,15 @@ $('#ugForm').addEventListener('submit', async (e) => {
     toast('打印机卡纸了，换一张照片试试');
   } finally {
     go.disabled = false;
-    go.textContent = '打印我的平行宇宙通行证';
+    go.textContent = '打印我的反差通行证';
   }
 });
 $('#ugEdit').addEventListener('click', () => { sound.tick(); $('#ugc').classList.remove('done'); ugc.view?.start(); });
 $('#btnUgc2').addEventListener('click', () => $('#btnUgc').click());
+/* 打开表单就悄悄把识别工具下载好，选照片时少等一会儿 */
+const warmFace = () => import('./faceai.js').then((m) => m.load()).catch(() => {});
 $('#btnUgc').addEventListener('click', () => {
+  warmFace();
   $('#ugc').classList.remove('done');
   sound.stopVoice();
   $('#finale').classList.remove('on');
@@ -783,37 +629,24 @@ $('#mute').addEventListener('click', (e) => {
   e.currentTarget.classList.toggle('off', off);
   if (off) sound.stopVoice();
   sound.setMuted(off);
-  if (off && state.world === 'cyber' && state.mode !== 'intro') showHolo('hush', 1800);   // 静音：勿言
 });
 
-/* 讲台上用：让下一盒必出隐藏款。按 Shift+S（或 H），手机上连点三下左上角标志；右下角会亮一个小点，只有自己看得懂 */
-function forceNext() { state.forceSSR = !state.forceSSR; body.classList.toggle('force-ssr', state.forceSSR); }
-let taps = 0, tapT = 0;
-$('.brand').addEventListener('click', (e) => {
-  if (e.metaKey || e.ctrlKey) return;
-  e.preventDefault();
-  clearTimeout(tapT);
-  if (++taps >= 3) { taps = 0; forceNext(); return; }
-  tapT = setTimeout(() => { taps = 0; location.href = $('.brand').href; }, 360);
-});
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input')) return;
   const k = e.key.toLowerCase();
-  if (k === 'h' || (k === 's' && e.shiftKey)) forceNext();
-  else if (k === '1') changeWorld('cyber');
-  else if (k === '2') changeWorld('y2036');
+  if (/^[1-4]$/.test(k)) { if (state.mode === 'shelf' && !state.busy) pickBox(+k - 1); }      // 讲台上用：1 到 4 直接选盒
   else if (k === 'escape') { if (document.querySelector('.sheet.on')) closeSheets(); else backToShelf(); }
   else if (k === ' ' && state.mode === 'focus') { e.preventDefault(); openBox(); }
   else if (k === 'p') openFinale();
   else if (k === 'f') { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); }
-  else if (k === 'r' && e.shiftKey) { state.collected.clear(); store.save(state.collected); renderDex(); toast('图鉴已清空'); }
+  else if (k === 'r' && e.shiftKey) { state.collected.clear(); store.save(state.collected); renderDex(); if (state.mode === 'shelf') renderShelfCopy(); toast('已清空，从头开始'); }
 });
 
 /* 信息面板占掉的那块屏幕，让镜头把人物让到剩下的空间正中 */
 function framePanel() {
   if (isWide()) { stage.setInset(null); return stage.setPanelOffset(Math.min(400, innerWidth * 0.34) / 2 + 20, 0); }
   const open = panel.classList.contains('open');
-  const peek = $('.p-tabs').offsetTop - 2;
+  const peek = $('.p-body').offsetTop - 10;
   panel.style.setProperty('--peek', `${peek}px`);
   stage.setPanelOffset(0, 0);
   stage.setInset({ T: 72, B: open ? panel.offsetHeight + 8 : peek + 34, open });
@@ -826,20 +659,20 @@ function setDrawer(open) {
   if (open) hideBubble();
   panel.classList.toggle('open', open);
   $('#pGrip').setAttribute('aria-expanded', String(open));
-  $('#pGrip span').textContent = open ? '收起' : '上滑看档案';
+  $('#pGrip span').textContent = open ? '收起' : '上滑看她的故事';
   if (!open) $('.p-body').scrollTop = 0;
   if (state.mode === 'inspect') framePanel();
 }
 let drag = null;
 panel.addEventListener('pointerdown', (e) => {
-  if (isWide() || e.target.closest('.p-actions, .p-tabs, .p-body')) return;
+  if (isWide() || e.target.closest('.p-actions, .p-body')) return;
   drag = { y: e.clientY, dy: 0, open: panel.classList.contains('open') };
   panel.setPointerCapture(e.pointerId);
 });
 panel.addEventListener('pointermove', (e) => {
   if (!drag) return;
   drag.dy = e.clientY - drag.y;
-  const range = panel.offsetHeight - $('.p-tabs').offsetTop;
+  const range = panel.offsetHeight - $('.p-body').offsetTop;
   const y = Math.max(0, Math.min(range, (drag.open ? 0 : range) + drag.dy));
   panel.style.transition = 'none';
   panel.style.transform = `translateY(${y}px)`;
@@ -860,7 +693,6 @@ addEventListener('resize', () => {
 });
 
 renderDex();
-applyWorld('cyber');
 
 /* 从发布页「生成我的盲盒」跳过来时，直接打开复刻生成器 */
 if (location.hash === '#ugc') { intro.classList.add('under'); $('#btnUgc').click(); }

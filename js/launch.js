@@ -6,8 +6,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BOXES, CORES } from './config.js';
-import { makeModel } from './models.js';
-import { setFigureAccent, canvasTexture } from './figure.js';
+import { buildFigure, setFigureAccent, canvasTexture } from './figure.js';
 
 const { gsap, ScrollTrigger } = window;
 gsap.registerPlugin(ScrollTrigger);
@@ -193,8 +192,8 @@ scene.add(base);
 /* ---------- 手办：同一颗「会倾听」核心的两个宇宙 ---------- */
 const defCyber = BOXES.find((b) => b.id === 'cyber-listen');
 const defReal = BOXES.find((b) => b.id === 'y2036-listen');
-const figCyber = makeModel(defCyber);
-const figReal = makeModel(defReal);
+const figCyber = buildFigure(defCyber);
+const figReal = buildFigure(defReal);
 const figPivot = new THREE.Group();
 figPivot.add(figCyber.root, figReal.root);
 figReal.root.visible = false;
@@ -479,9 +478,7 @@ async function renderPortraits() {
   const cam = new THREE.PerspectiveCamera(26, 480 / 600, 0.1, 50);
   const out = {};
   for (const def of BOXES) {
-    const f = makeModel(def);
-    await f.ready;
-    if (!f.root.children.length) { f.dispose(); continue; }
+    const f = buildFigure(def);
     f.tick(1.2, 0);
     sc.add(f.root);
     const warm = def.world === 'y2036';
@@ -496,7 +493,7 @@ async function renderPortraits() {
     r.render(sc, cam);
     out[def.id] = c.toDataURL('image/png');
     sc.remove(f.root);
-    f.dispose();
+    f.root.traverse((o) => { o.geometry?.dispose(); });
     await new Promise((res) => setTimeout(res, 0));
   }
   pm.dispose();

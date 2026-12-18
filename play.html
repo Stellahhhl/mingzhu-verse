@@ -5,41 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2fff">
 <title>拆盒 · 明珠宇宙</title>
-<link rel="stylesheet" href="fonts/round.css?v=29">
-<link rel="stylesheet" href="css/play.css?v=29">
-<!-- 改了 js 或 css 之后，把 v=29 往上加，手机和电脑就不会用旧缓存 -->
+<link rel="stylesheet" href="fonts/round.css?v=36">
+<link rel="stylesheet" href="css/play.css?v=36">
+<!-- 改了 js 或 css 之后，把 v=36 往上加，手机和电脑就不会用旧缓存 -->
 <script type="importmap">
 {
  "imports": {
   "three": "./js/vendor/three.module.js",
   "three/addons/": "./js/vendor/addons/",
-  "./js/models.js": "./js/models.js?v=29",
-  "./js/config.js": "./js/config.js?v=29",
-  "./js/figure.js": "./js/figure.js?v=29",
-  "./js/fonts.js": "./js/fonts.js?v=29",
-  "./js/portraits.js": "./js/portraits.js?v=29",
-  "./js/stage.js": "./js/stage.js?v=29",
-  "./js/audio.js": "./js/audio.js?v=29",
-  "./js/eggs.js": "./js/eggs.js?v=29",
-  "./js/poster.js": "./js/poster.js?v=29",
-  "./js/avatar.js": "./js/avatar.js?v=29",
-  "./js/face.js": "./js/face.js?v=29",
-  "./js/util.js": "./js/util.js?v=29"
+  "./js/config.js": "./js/config.js?v=36",
+  "./js/figure.js": "./js/figure.js?v=36",
+  "./js/model.js": "./js/model.js?v=36",
+  "./js/fonts.js": "./js/fonts.js?v=36",
+  "./js/portraits.js": "./js/portraits.js?v=36",
+  "./js/stage.js": "./js/stage.js?v=36",
+  "./js/audio.js": "./js/audio.js?v=36",
+  "./js/eggs.js": "./js/eggs.js?v=36",
+  "./js/poster.js": "./js/poster.js?v=36",
+  "./js/avatar.js": "./js/avatar.js?v=36",
+  "./js/facemold.js": "./js/facemold.js?v=36",
+  "./js/doll.js": "./js/doll.js?v=36",
+  "./js/face.js": "./js/face.js?v=36",
+  "./js/faceai.js": "./js/faceai.js?v=36",
+  "./js/util.js": "./js/util.js?v=36"
  }
 }
 </script>
-<link rel="modulepreload" href="./js/app.js?v=29">
-<link rel="modulepreload" href="./js/config.js?v=29">
-<link rel="modulepreload" href="./js/util.js?v=29">
-<link rel="modulepreload" href="./js/stage.js?v=29">
-<link rel="modulepreload" href="./js/audio.js?v=29">
-<link rel="modulepreload" href="./js/poster.js?v=29">
-<link rel="modulepreload" href="./js/figure.js?v=29">
-<link rel="modulepreload" href="./js/portraits.js?v=29">
-<link rel="modulepreload" href="./js/fonts.js?v=29">
-<link rel="modulepreload" href="./js/eggs.js?v=29">
-<link rel="modulepreload" href="./js/avatar.js?v=29">
-<link rel="modulepreload" href="./js/face.js?v=29">
+<link rel="modulepreload" href="./js/app.js?v=36">
+<link rel="modulepreload" href="./js/config.js?v=36">
+<link rel="modulepreload" href="./js/util.js?v=36">
+<link rel="modulepreload" href="./js/stage.js?v=36">
+<link rel="modulepreload" href="./js/audio.js?v=36">
+<link rel="modulepreload" href="./js/poster.js?v=36">
+<link rel="modulepreload" href="./js/figure.js?v=36">
+<link rel="modulepreload" href="./js/portraits.js?v=36">
+<link rel="modulepreload" href="./js/fonts.js?v=36">
+<link rel="modulepreload" href="./js/eggs.js?v=36">
+<link rel="modulepreload" href="./js/avatar.js?v=36">
+<link rel="modulepreload" href="./js/face.js?v=36">
 <link rel="modulepreload" href="./js/vendor/three.module.js">
 <link rel="modulepreload" href="./js/vendor/addons/environments/RoomEnvironment.js">
 <link rel="modulepreload" href="./js/vendor/addons/loaders/GLTFLoader.js">
@@ -51,51 +54,39 @@
 
 <canvas id="gl" aria-label="3D 盲盒展台"></canvas>
 
-<!-- ============ 开场：选宇宙 ============ -->
-<section id="intro" aria-label="选择宇宙">
-  <div class="boot" role="status"><i class="pearl"></i><p id="bootTxt">正在校准银框方眼镜反光率……</p></div>
-  <script>{const L=['正在校准银框方眼镜反光率……','正在监听全宇宙八卦……','警告：已自动屏蔽所有含“折耳根”的信号源。'];let i=0;const t=setInterval(()=>{const n=document.getElementById('intro');if(!n||n.classList.contains('ready'))return clearInterval(t);const b=document.getElementById('bootTxt');if(b)b.textContent=L[++i%3];},1500);}</script>
+<!-- ============ 开场：第一印象 ============ -->
+<section id="intro" aria-label="第一印象">
+  <div class="boot" role="status"><i class="pearl"></i><p id="bootTxt">正在把她请进盒子里……</p></div>
   <div class="in-main">
-    <h1>先选一个宇宙</h1>
-    <div class="in-cards">
-      <button class="uni uni--cyber" data-enter="cyber">
-        <span class="uni-im" data-cast="cyber"></span>
-        <span class="uni-t">赛博纪元</span>
-        <span class="uni-s">脑洞满级版</span>
-      </button>
-      <button class="uni uni--real" data-enter="y2036">
-        <span class="uni-im" data-cast="y2036"></span>
-        <span class="uni-t">2036 观测</span>
-        <span class="uni-s">十年后剧透版</span>
-      </button>
+    <div class="in-pic"><img src="assets/img/face/mingzhu-full.webp?v=36" alt="韩明珠：低马尾，银框眼镜，安静地站着"></div>
+    <div class="in-copy">
+      <p>先看第一眼</p>
+      <h1>低马尾，银框眼镜，<br>话不多。</h1>
+      <p class="in-ask">高冷模范生，对吧？</p>
+      <button class="btn btn--main" id="enter" type="button">拆开看看是不是</button>
+      <a class="in-back" href="./index.html?v=36">回首页</a>
     </div>
-    <a class="in-back" href="./index.html?v=29">回首页</a>
   </div>
 </section>
 
 <!-- ============ 顶栏 ============ -->
 <header id="bar">
-  <a class="brand" href="./index.html?v=29"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff"/><path d="M27.6 13a12.4 12.4 0 0 1-17 14.2A15 15 0 0 0 27.6 13z" fill="#9fb0ff"/><circle cx="11" cy="10.5" r="3.2" fill="#35c4f5"/></svg><b>明珠宇宙</b></a>
-  <div class="switch" id="switch" role="tablist" aria-label="切换宇宙">
-    <button data-world="cyber" role="tab">赛博纪元</button>
-    <button data-world="y2036" role="tab">2036</button>
-    <i class="knob" aria-hidden="true"></i>
-  </div>
+  <a class="brand" href="./index.html?v=36"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fff"/><path d="M27.6 13a12.4 12.4 0 0 1-17 14.2A15 15 0 0 0 27.6 13z" fill="#9fb0ff"/><circle cx="11" cy="10.5" r="3.2" fill="#35c4f5"/></svg><b>明珠宇宙</b></a>
   <div class="bar-r">
-    <span class="count">已收集 <b id="cntBox">0</b> / 8</span>
+    <span class="count">已拆开 <b id="cntBox">0</b> / 4</span>
     <button id="mute" class="mute" aria-label="声音开关"><i></i><i></i><i></i></button>
   </div>
 </header>
 
 <!-- ============ 货架 ============ -->
 <section id="shelfCopy" aria-live="polite">
-  <h2 id="scTitle">脑洞满级版</h2>
+  <h2 id="scTitle">包装上，她是这样的</h2>
   <p id="scTag"></p>
 </section>
 
 <!-- ============ 选中盒子：摇 / 拆 ============ -->
 <section id="focusUI">
-  <div class="f-hint"><span>摇一摇，听听动静</span><p id="fHint"></p></div>
+  <div class="f-hint"><span>包装上写着：<b id="fFace"></b></span><p id="fHint"></p></div>
   <div class="f-actions">
     <button class="btn" id="btnBack">换一盒</button>
     <button class="hold" id="btnOpen" aria-label="长按拆开">
@@ -106,86 +97,78 @@
   </div>
 </section>
 
-<!-- ============ 把玩：热点、气泡、档案 ============ -->
+<!-- ============ 把玩：热点、气泡、她的故事 ============ -->
 <div id="hotspots"></div>
-<div id="holo" aria-hidden="true"><img alt=""></div>
 <div id="bubble" role="status"><span class="b-txt" id="bTxt"></span></div>
 
-<aside id="panel" aria-label="手办档案">
-  <button class="p-grip" id="pGrip" type="button" aria-expanded="false"><i></i><span>上滑看档案</span></button>
-  <div class="p-head"><span class="p-rar" id="pRar">常规款</span><span id="pCore"></span></div>
-  <h2 class="p-name" id="pName"></h2>
-  <div class="p-tabs" role="tablist">
-    <button class="on" data-tab="verse" role="tab">在这个宇宙</button>
-    <button data-tab="real" role="tab">在现实里</button>
-  </div>
+<aside id="panel" aria-label="这一层的她">
+  <button class="p-grip" id="pGrip" type="button" aria-expanded="false"><i></i><span>上滑看她的故事</span></button>
+  <div class="p-head"><span class="p-rar" id="pWhen"></span></div>
+  <p class="p-face"><i>表面</i><s id="pFace"></s></p>
+  <h2 class="p-name"><i>内核</i><span id="pName"></span></h2>
   <div class="p-body">
-    <div class="p-pane on" data-pane="verse">
-      <p class="p-doss" id="pDoss"></p>
-      <ul class="p-stats" id="pStats"></ul>
-    </div>
-    <div class="p-pane" data-pane="real" id="pReal"></div>
+    <p class="p-doss" id="pStory"></p>
   </div>
+  <p class="p-echo" id="pEcho"></p>
   <div class="p-actions">
     <button class="btn btn--main" id="btnAgain">再拆一盒</button>
-    <button class="btn" id="btnOther">换个宇宙</button>
+    <button class="btn" id="btnHear">再听一遍</button>
   </div>
 </aside>
 
-<!-- ============ 底部：图鉴 ============ -->
+<!-- ============ 底部：进度 ============ -->
 <footer id="dock">
-  <div class="dex" id="dex" aria-label="图鉴"></div>
-  <button class="btn btn--main" id="btnTake">我全都要 · 一键端盒</button>
-  <button class="btn only-m" id="btnUgc2" type="button">测测我</button>
+  <div class="dex" id="dex" aria-label="拆开的进度"></div>
+  <button class="btn btn--main" id="btnTake">看看完整的她</button>
+  <button class="btn only-m" id="btnUgc2" type="button">轮到我</button>
 </footer>
 
-<!-- ============ 转场与隐藏款 ============ -->
-<div id="curtain" aria-hidden="true"><span id="cName"></span></div>
+<!-- ============ 转场 ============ -->
 <div id="flash" aria-hidden="true"></div>
-<section id="ssr" aria-hidden="true"><i class="ssr-ray"></i><i class="ssr-frame"></i><div class="ssr-in"><span class="ssr-big">隐藏款</span><span class="ssr-odds">10% 的概率，被你拆到了</span></div></section>
+<section id="ssr" aria-hidden="true"><i class="ssr-ray"></i><div class="ssr-in"><span class="ssr-big">最里层</span><span class="ssr-odds">成了朋友，才看得到</span></div></section>
 <div id="toast" role="status"></div>
 
-<!-- ============ 端盒：真人页 ============ -->
-<section id="finale" class="sheet" aria-label="一键端盒">
+<!-- ============ 结尾：完整的她 ============ -->
+<section id="finale" class="sheet" aria-label="完整的她">
   <button class="sheet-x" data-close="finale">关闭</button>
   <div class="fn-top">
-    <figure class="fn-photo" id="fnPhoto"></figure>
-    <div>
-      <p class="kick">明珠周刊 · 本期观测结束</p>
+    <div class="fn-l">
+      <button class="fn-photo" id="fnPhoto" type="button" aria-label="听她道个别"></button>
+      <p class="kick">表面：<span id="fnFace"></span></p>
       <h2 class="fn-name" id="fnName"></h2>
-      <ul class="fn-intro" id="fnIntro"></ul>
     </div>
+    <ul class="fn-cards" id="fnCards"></ul>
   </div>
-  <div class="fn-cards" id="fnCards"></div>
   <div class="fn-cta">
     <div class="fn-qr" id="fnQr"></div>
     <div>
       <p class="fn-close" id="fnClose"></p>
+      <p id="fnSay"></p>
       <p id="fnQrHint"></p>
-      <button class="btn btn--main" id="btnUgc">测测你的出厂配置</button>
     </div>
+    <button class="btn btn--main" id="btnUgc">轮到你，拆拆自己</button>
   </div>
   <p class="fn-note" id="fnNote"></p>
 </section>
 
-<!-- ============ 共创：生成你的盲盒 ============ -->
-<section id="ugc" class="sheet" aria-label="测测你的出厂配置">
+<!-- ============ 轮到访客 ============ -->
+<section id="ugc" class="sheet" aria-label="做一个你的反差盲盒">
   <button class="sheet-x" data-close="ugc">关闭</button>
   <div class="ug-grid">
     <form class="ug-form" id="ugForm" autocomplete="off">
-      <h2>传张照片，<br>捏一个你的盲盒小人。</h2>
-      <label class="ug-f ug-file"><span>照片，只在你的设备上处理，不上传</span><input id="ugPhoto" type="file" accept="image/*"><em id="ugPhotoName">选择照片</em><small id="ugSeen" aria-live="polite">正脸、光线亮一点，捏得更像。不传也能自己捏。</small></label>
+      <h2>别人第一眼看你，<br>也看走眼了吧？</h2>
+      <label class="ug-f ug-file"><span>传一张正脸照，只在你的设备上处理，也可以不传</span><input id="ugPhoto" type="file" accept="image/*"><em id="ugPhotoName">选择照片</em><small id="ugSeen" aria-live="polite">正脸、光线亮一点，小人的脸会照着照片捏。</small></label>
       <label class="ug-f"><span>昵称</span><input id="ugName" maxlength="10" placeholder="写下你的名字"></label>
-      <label class="ug-f"><span>一句话形容自己</span><input id="ugWords" maxlength="40" placeholder="比如：养了只猫，靠奶茶续命的社恐"><small id="ugHit" aria-live="polite"></small></label>
-      <div class="ug-f"><span>出厂标签，最多选 3 个</span><div class="ug-tags" id="ugTags"></div></div>
-      <div class="ug-f"><span>宇宙</span><div class="ug-tags ug-skin"><button type="button" data-skin="cyber" class="on">赛博纪元</button><button type="button" data-skin="y2036">2036</button></div></div>
+      <div class="ug-f"><span>你的反差是哪几条，最多选三条</span><div class="ug-tags" id="ugTags"></div></div>
+      <label class="ug-f"><span>还想让别人知道什么</span><input id="ugWords" maxlength="40" placeholder="比如：养了只猫，靠奶茶续命"><small id="ugHit" aria-live="polite"></small></label>
+      <div class="ug-f"><span>底色</span><div class="ug-tags ug-skin"><button type="button" data-skin="cyber" class="on">冷静蓝</button><button type="button" data-skin="y2036">暖橙</button></div></div>
       <details class="ug-more" id="ugMore"><summary>哪里不像，自己再捏捏</summary><div id="ugKnobs"></div></details>
-      <button class="btn btn--main" id="ugGo" type="submit">打印我的平行宇宙通行证</button>
+      <button class="btn btn--main" id="ugGo" type="submit">打印我的反差通行证</button>
     </form>
     <div class="ug-side">
       <div class="ug-box" id="ugBox"><canvas id="ugGl" role="img" aria-label="按你的特征捏出来的盲盒小人，可拖动旋转"></canvas><b id="ugNick">你的名字</b></div>
       <div class="ug-out">
-        <img id="ugImg" alt="你的平行宇宙通行证">
+        <img id="ugImg" alt="你的反差通行证">
         <p id="ugSave"></p>
         <button class="btn" id="ugEdit" type="button">返回再改改</button>
       </div>
@@ -197,6 +180,6 @@
 <script>/* 网络太差时别让人干等：给一个重新加载的按钮 */
 function slow(m){const n=document.getElementById("intro");if(!n||n.classList.contains("ready")||n.classList.contains("leaving"))return;const b=document.getElementById("bootTxt");b.outerHTML='<button class="btn btn--main" onclick="location.reload()">'+m+'</button>';}
 setTimeout(()=>slow("网络有点慢，点我重新加载"),25000);</script>
-<script type="module" src="js/app.js?v=29" onerror="slow('没加载完整，点我重试')"></script>
+<script type="module" src="js/app.js?v=36" onerror="slow('没加载完整，点我重试')"></script>
 </body>
 </html>

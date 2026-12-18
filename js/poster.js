@@ -7,8 +7,8 @@ import { fontsReady } from './fonts.js';
 const W = 1080, H = 1920;
 const FONT = '"MZ Round", "PingFang SC", "Microsoft YaHei", sans-serif';
 const SKIN = {
-  cyber: { bg: '#1b2fff', moon: '#5d78ff', fg: '#ffffff', dim: '#ced5ff', main: '#ffbf4d', mainInk: '#0d1233', chip: '#ffffff', chipInk: '#0d1233', label: '赛博纪元', city: 'assets/img/cyber/city.webp' },
-  y2036: { bg: '#ffe0bb', moon: '#fff3df', fg: '#3a2417', dim: '#87664e', main: '#ee6f4c', mainInk: '#ffffff', chip: '#ffffff', chipInk: '#3a2417', label: '2036 · 十年后' },
+  cyber: { bg: '#1b2fff', moon: '#5d78ff', fg: '#ffffff', dim: '#ced5ff', main: '#ffbf4d', mainInk: '#0d1233', chip: '#ffffff', chipInk: '#0d1233', city: 'assets/img/cyber/city.webp' },
+  y2036: { bg: '#ffe0bb', moon: '#fff3df', fg: '#3a2417', dim: '#87664e', main: '#ee6f4c', mainInk: '#ffffff', chip: '#ffffff', chipInk: '#3a2417' },
 };
 
 const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -26,20 +26,17 @@ export async function makePoster({ name, words = '', file, tags, skin, figure })
   const K = SKIN[skin];
   const nick = (name || '').trim().slice(0, 10) || '你的名字';
   const no = hashNo(nick + skin);
-  const cores = tags.map((t) => t.core);
-  const lead = cores[0] || 'ssr';
-  const job = UGC.jobs[lead][skin];
   const line = words.trim();
-  await fontsReady(line + nick + job + K.label + tags.map((t) => t.label).join('') + '平行宇宙通行证建议立刻约饭别点折耳根可以一起给自己开复盘会还差一个食堂橘子的距离与韩明珠抽象脑电波契合度全宇宙只有这一只出品%，…');
+  await fontsReady(line + nick + tags.map((t) => t.face + t.core).join('') + '明珠宇宙出品反差盲盒通行证表面内核第一眼看到的只是包装。');
   const text = (str, x, y, size, color, weight = 500, align = 'left') => { g.font = `${weight} ${size}px ${FONT}`; g.fillStyle = color; g.textAlign = align; g.fillText(str, x, y); };
 
   g.fillStyle = K.bg; g.fillRect(0, 0, W, H);
   text('明珠宇宙', 80, 124, 44, K.fg, 700);
-  text('平行宇宙通行证', W - 80, 100, 32, K.dim, 500, 'right');
+  text('反差盲盒通行证', W - 80, 100, 32, K.dim, 500, 'right');
   text(`NO.2026-${no}`, W - 80, 144, 34, K.fg, 700, 'right');
 
   // 窗口：照片，或者和内核对应的那个她
-  const wx = 80, wy = 176, ww = W - 160, wh = 1010;
+  const wx = 80, wy = 176, ww = W - 160, wh = 890;
   g.save();
   g.beginPath(); g.roundRect(wx, wy, ww, wh, 72); g.clip();
   g.fillStyle = K.moon; g.fillRect(wx, wy, ww, wh);
@@ -50,7 +47,7 @@ export async function makePoster({ name, words = '', file, tags, skin, figure })
   // 站台 + 按访客特征捏出来的小人
   g.fillStyle = K.main; g.beginPath(); g.ellipse(W / 2, wy + wh - 66, 372, 78, 0, 0, 7); g.fill();
   g.fillStyle = '#fff'; g.beginPath(); g.ellipse(W / 2, wy + wh - 92, 372, 74, 0, 0, 7); g.fill();
-  if (figure) g.drawImage(figure, wx, wy - 22, ww, ww * figure.height / figure.width);
+  if (figure) g.drawImage(figure, W / 2 - ww * 0.44, wy - 22, ww * 0.88, ww * 0.88 * figure.height / figure.width);
   g.restore();
   // 照片缩成角上的一枚小贴纸，和小人对着看
   const bmp = file && await bitmapOf(file);
@@ -63,35 +60,25 @@ export async function makePoster({ name, words = '', file, tags, skin, figure })
     g.restore(); bmp.close?.();
   }
 
-  // 名字、职业
-  let size = 116;
+  // 名字，然后一行一条反差：左边是别人看到的，右边是真的
+  let size = 108;
   g.font = `700 ${size}px ${FONT}`;
   const nw = g.measureText(nick).width;
   if (nw > W - 160) size = Math.floor(size * (W - 160) / nw);
-  text(nick, 80, 1330, size, K.fg, 700);
-  text(`${K.label} · ${job}`, 80, 1404, 42, K.dim);
-
-  // 内核标签
-  let tx = 80;
-  g.font = `700 34px ${FONT}`;
-  const widths = tags.map((t) => g.measureText(t.label).width + 56);
-  tags.forEach((t, i) => {
-    g.fillStyle = i ? K.chip : K.main;
-    g.beginPath(); g.roundRect(tx, 1446, widths[i], 72, 36); g.fill();
-    text(t.label, tx + 28, 1494, 34, i ? K.chipInk : K.mainInk, 700);
-    tx += widths[i] + 14;
+  text(nick, 80, 1198, size, K.fg, 700);
+  const half = (W - 160 - 20) / 2;
+  text('表面', 80 + 32, 1272, 30, K.dim, 500); text('内核', 80 + half + 20 + 32, 1272, 30, K.dim, 500);
+  tags.slice(0, 3).forEach((t, i) => {
+    const y = 1294 + i * 132;
+    [[80, t.face, K.moon, K.fg, 500], [80 + half + 20, t.core, K.main, K.mainInk, 700]].forEach(([x, s, bg, ink, w]) => {
+      g.fillStyle = bg; g.beginPath(); g.roundRect(x, y, half, 112, 40); g.fill();
+      text(s, x + 32, y + 72, 46, ink, w);
+    });
   });
-  // 玩笑匹配度：同一个名字和标签永远算出同一个数
-  const match = 61 + (Number(hashNo(nick + tags.map((t) => t.label).join(''))) * 7) % 39;
-  const word = match >= 90 ? '建议立刻约饭，别点折耳根' : match >= 76 ? '可以一起给自己开复盘会' : '还差一个食堂橘子的距离';
-  g.fillStyle = K.moon; g.beginPath(); g.roundRect(80, 1570, W - 160, 190, 56); g.fill();
-  text(`${match}%`, 124, 1700, 104, K.fg, 700);
-  text('与韩明珠抽象脑电波契合度', 400, 1652, 34, K.fg, 700);
-  text(word, 400, 1708, 32, K.fg);
-  g.font = `500 32px ${FONT}`;
-  let note = line || '全宇宙只有这一只'; while (g.measureText(note).width > 640) note = note.slice(0, -2) + '…';
-  text(note, 80, 1838, 32, K.dim);
-  text('明珠宇宙出品', W - 80, 1838, 32, K.dim, 500, 'right');
+  let note = line || '第一眼看到的，只是包装。';
+  g.font = `500 38px ${FONT}`; while (g.measureText(note).width > W - 160) note = note.slice(0, -2) + '…';
+  text(note, 80, 1762, 38, K.fg);
+  text('明珠宇宙出品', 80, 1846, 32, K.dim);
 
   if (UGC.frame[skin]) {
     try { g.drawImage(await loadImg(UGC.frame[skin]), 0, 0, W, H); } catch { /* 无框图则保持代码绘制 */ }

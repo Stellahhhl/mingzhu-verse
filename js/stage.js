@@ -1,9 +1,9 @@
-/* 3D 舞台：两个世界的光影环境、盲盒货架、拆盒演出、手办把玩。
+/* 3D 舞台：货架是冷蓝色（她的表面），拆开后换成暖色（她的内核）。管盲盒货架、拆盒演出、手办把玩。
    只负责“画面与物理”，文案和流程由 app.js 驱动。 */
 import * as THREE from 'three';
-import { makeModel } from './models.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { canvasTexture } from './figure.js';
+import { buildFigure, canvasTexture } from './figure.js';
+import { loadModel, loadStandee } from './model.js';
 import { makeEgg } from './eggs.js';
 import { Tweens, Spring, ease, damp, clamp, lerp, isPortrait, isTouch } from './util.js';
 
@@ -12,11 +12,8 @@ const GLOW = 0xffbf4d;
 const GOLD = 0xffe2a8;
 const FONT = '"MZ Round", "PingFang SC", "Microsoft YaHei", sans-serif';
 
-/* 每个宇宙四种包装色：[主色, 深一档, 窗口底色] */
-const PACK = {
-  cyber: [['#ffbf4d', '#f09a1a', '#ffe3ae'], ['#ff7f86', '#e8545f', '#ffc9cb'], ['#49d7ab', '#1fae83', '#bdf3df'], ['#4fc9f7', '#1c9fda', '#c3edfd']],
-  y2036: [['#f47f5f', '#d95b3b', '#ffd3c4'], ['#6fae98', '#4d8f78', '#cfe8de'], ['#f2b843', '#d8951a', '#fde6b4'], ['#6a8bd8', '#466abb', '#d0dcf7']],
-};
+/* 四盒的包装色：[主色, 深一档, 窗口底色] */
+const PACK = [['#4fc9f7', '#1c9fda', '#d6f3fe'], ['#49d7ab', '#1fae83', '#d3f7ea'], ['#ffbf4d', '#f09a1a', '#ffedca'], ['#ff7f86', '#e8545f', '#ffdcdd']];
 const CONFETTI = {
   cyber: [0xffbf4d, 0xff7f86, 0x49d7ab, 0xffffff, 0x4fc9f7],
   y2036: [0xf47f5f, 0x6fae98, 0xf2b843, 0xffffff, 0x6a8bd8],
@@ -24,11 +21,10 @@ const CONFETTI = {
 };
 
 /* ========================================================================
-   包装印刷：全部用 Canvas 绘制，换成设计稿时只需替换贴图
-   四盒共用同一个剪影，盒面不会剧透里面是谁
+   包装印刷：盒面印的是她的“表面”，四盒同一张安静的脸，只有外包装上的说法不同
    ======================================================================== */
-function boxArt(kind, world, i, w, h, art) {
-  const [main, deep, pale] = PACK[world][i];
+function boxArt(kind, i, w, h, art) {
+  const [main, deep, pale] = PACK[i];
   return canvasTexture(w, h, (g) => {
     g.fillStyle = kind === 'side' ? deep : main;
     g.fillRect(0, 0, w, h);
@@ -36,31 +32,26 @@ function boxArt(kind, world, i, w, h, art) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     if (kind === 'front') {
-      g.font = `700 ${w * 0.12}px ${FONT}`;
-      g.fillText('明珠宇宙', w / 2, h * 0.095);
-      // 圆角窗口 + 剪影
-      const x = w * 0.09, y = h * 0.175, ww = w * 0.82, wh = h * 0.61, rad = w * 0.14;
+      g.font = `700 ${w * 0.085}px ${FONT}`;
+      g.fillText('明珠宇宙', w / 2, h * 0.07);
+      // 圆角窗口 + 她安静的样子
+      const x = w * 0.08, y = h * 0.125, ww = w * 0.84, wh = h * 0.585, rad = w * 0.13;
       g.save();
       g.beginPath(); g.roundRect(x, y, ww, wh, rad); g.clip();
       g.fillStyle = pale; g.fillRect(x, y, ww, wh);
-      g.fillStyle = '#ffffff99';
-      g.beginPath(); g.arc(w / 2, y + wh * 0.5, ww * 0.42, 0, Math.PI * 2); g.fill();
-      if (art?.shadow) {
-        const sil = art.tint(art.shadow, deep), ih = wh * 1.06, iw = ih * 0.8;
-        g.drawImage(sil, w / 2 - iw / 2, y + wh * 0.02, iw, ih);
-      }
-      g.fillStyle = '#fff';
-      g.font = `700 ${w * 0.3}px ${FONT}`;
-      g.fillText('?', w / 2, y + wh * 0.36);
+      g.fillStyle = '#ffffffb0';
+      g.beginPath(); g.arc(w / 2, y + wh * 0.52, ww * 0.44, 0, Math.PI * 2); g.fill();
+      if (art?.front) { const ih = wh * 1.34, iw = ih * 0.8; g.drawImage(art.front, w / 2 - iw / 2, y + wh * 0.05, iw, ih); }
+      else { g.fillStyle = deep; g.font = `700 ${w * 0.3}px ${FONT}`; g.fillText('?', w / 2, y + wh * 0.5); }
       g.restore();
       g.fillStyle = '#fff';
-      g.beginPath(); g.roundRect(w * 0.2, h * 0.83, w * 0.6, h * 0.085, h * 0.05); g.fill();
-      g.fillStyle = deep;
-      g.font = `700 ${w * 0.078}px ${FONT}`;
-      g.fillText(world === 'cyber' ? '赛博纪元' : '十年后的她', w / 2, h * 0.874);
-      g.fillStyle = '#ffffffdd';
-      g.font = `500 ${w * 0.046}px ${FONT}`;
-      g.fillText('随机一款 · 隐藏款 10%', w / 2, h * 0.952);
+      g.beginPath(); g.roundRect(w * 0.08, h * 0.742, w * 0.84, h * 0.135, h * 0.068); g.fill();
+      g.fillStyle = '#0d1233';
+      g.font = `700 ${w * 0.125}px ${FONT}`;
+      g.fillText(art?.labels?.[i] ?? '', w / 2, h * 0.812);
+      g.fillStyle = '#fff';
+      g.font = `700 ${w * 0.056}px ${FONT}`;
+      g.fillText('包装仅供参考，请以实物为准', w / 2, h * 0.936);
     } else if (kind === 'side') {
       g.globalAlpha = 0.16;
       for (let yy = 0; yy < 9; yy++) for (let xx = 0; xx < 6; xx++) { g.beginPath(); g.arc((xx + (yy % 2) * 0.5) * w * 0.2, yy * h * 0.125, w * 0.035, 0, Math.PI * 2); g.fill(); }
@@ -77,22 +68,21 @@ function boxArt(kind, world, i, w, h, art) {
 }
 
 /* ========================================================================
-   盲盒：6 块独立面板，可以飞散（赛博）或像纸盒一样翻开（2036）
+   盲盒：6 块独立面板，拆开时飞散
    ======================================================================== */
 class BlindBox {
-  constructor(world, index, art) {
-    this.world = world;
+  constructor(index, art) {
     this.index = index;
     this.group = new THREE.Group();
     this.inner = new THREE.Group();
     this.group.add(this.inner);
     const { w, h, d, t } = BOX;
     const px = 640;
-    const front = boxArt('front', world, index, px, Math.round(px * h / w), art);
-    const side = boxArt('side', world, index, px, Math.round(px * h / d), art);
-    const top = boxArt('top', world, index, px, Math.round(px * d / w), art);
-    const surface = (map) => new THREE.MeshPhysicalMaterial({ map, roughness: 0.62, metalness: 0, clearcoat: world === 'cyber' ? 0.25 : 0, clearcoatRoughness: 0.5, transparent: true });
-    const plain = new THREE.MeshStandardMaterial({ color: PACK[world][index][2], roughness: 0.9, transparent: true });
+    const front = boxArt('front', index, px, Math.round(px * h / w), art);
+    const side = boxArt('side', index, px, Math.round(px * h / d), art);
+    const top = boxArt('top', index, px, Math.round(px * d / w), art);
+    const surface = (map) => new THREE.MeshPhysicalMaterial({ map, roughness: 0.62, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.5, transparent: true });
+    const plain = new THREE.MeshStandardMaterial({ color: PACK[index][2], roughness: 0.9, transparent: true });
     const mF = surface(front), mS = surface(side), mT = surface(top);
     this.materials = [mF, mS, mT, plain];
 
@@ -410,18 +400,15 @@ export class Stage {
     this.envs = { cyber: buildCyberEnv(), y2036: buildRealEnv() };
     for (const e of Object.values(this.envs)) { e.group.visible = false; this.scene.add(e.group); }
 
-    this.shelves = {};
-    for (const w of ['cyber', 'y2036']) {
-      this.shelves[w] = [0, 1, 2, 3].map((i) => {
-        const b = new BlindBox(w, i, art);
-        b.group.visible = false;
-        this.scene.add(b.group);
-        return b;
-      });
-    }
+    this.shelf = [0, 1, 2, 3].map((i) => {
+      const b = new BlindBox(i, art);
+      b.group.visible = false;
+      this.scene.add(b.group);
+      return b;
+    });
 
     // 竖屏时两层摆放，上层需要一块搁板
-    this.board = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.1, 1.9), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }));
+    this.board = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.1, 1.9), new THREE.MeshStandardMaterial({ color: 0x6f88ff, roughness: 0.8 }));
     this.board.position.set(0, BOX.h + 0.55 - 0.06, 0);
     this.board.castShadow = this.board.receiveShadow = true;
     this.board.visible = false;
@@ -440,7 +427,7 @@ export class Stage {
     this.cam = {
       pos: new THREE.Vector3(0, 1.6, 12), target: new THREE.Vector3(0, 1.1, 0),
       gPos: new THREE.Vector3(0, 1.6, 12), gTarget: new THREE.Vector3(0, 1.1, 0),
-      offset: 0, gOffset: 0, offsetY: 0, gOffsetY: 0, lambda: 3, shake: 0,
+      offset: 0, gOffset: 0, offsetY: 0, gOffsetY: 0, lambda: 4, shake: 0,
     };
     this.mode = 'idle';
     this.world = null;
@@ -457,23 +444,18 @@ export class Stage {
     r.setAnimationLoop(() => this._frame());
   }
 
-  /* ---------------- 世界 ---------------- */
-  setWorld(world) {
+  /* ---------------- 冷暖两套布景 ---------------- */
+  setTone(world) {
     this.world = world;
     const env = this.envs[world];
     for (const [k, e] of Object.entries(this.envs)) e.group.visible = k === world;
     this.scene.background = env.bg;
     this.renderer.toneMappingExposure = env.exposure;
-    this.board.material.color.set(world === 'cyber' ? 0x6f88ff : 0xfff3e0);
     this.scene.environmentIntensity = env.env;
-    for (const [k, list] of Object.entries(this.shelves)) list.forEach((b) => { b.group.visible = k === world; });
-    this.cam.lambda = world === 'cyber' ? 4 : 3;
-    this.layoutShelf(true);
   }
 
   layoutShelf(instant = false) {
-    const list = this.shelves[this.world];
-    if (!list) return;
+    const list = this.shelf;
     const portrait = isPortrait();
     const { w, h } = BOX;
     let spanW, spanH;
@@ -509,17 +491,12 @@ export class Stage {
 
   setPanelOffset(px, py = 0) { this.cam.gOffset = px; this.cam.gOffsetY = py; }
 
-  /* 幕布遮住时直接切换世界：清场、复位、镜头从远处推进 */
-  jumpToWorld(world) {
-    this.tw.clear();
-    this._disposeExhibit();
-    this.confetti.clear();
-    this.chosen = null;
-    this.hoverBox = null;
-    for (const list of Object.values(this.shelves)) list.forEach((b) => { b.reset(); b.float = 1; b.group.rotation.set(0, 0, 0); });
-    this.cam.gOffset = 0; this.cam.offset = 0; this.cam.gOffsetY = 0; this.cam.offsetY = 0;
+  /* 第一次亮出货架：镜头从远处推进 */
+  start() {
+    this.setTone('cyber');
+    this.shelf.forEach((b) => { b.group.visible = true; });
     this.mode = 'shelf';
-    this.setWorld(world);
+    this.layoutShelf(true);
     const s = this.shelfCam;
     this.cam.pos.copy(s.pos).add(new THREE.Vector3(0, 1.2, 6));
     this.cam.target.copy(s.target).add(new THREE.Vector3(0, 0.6, 0));
@@ -531,10 +508,9 @@ export class Stage {
     this.mode = 'focus';
     this.board.visible = false;
     this.hoverBox = null;
-    const list = this.shelves[this.world];
+    const list = this.shelf;
     const chosen = list[index];
     this.chosen = chosen;
-    const cyber = this.world === 'cyber';
 
     // 其余盒子向两侧滑开
     list.forEach((b, i) => {
@@ -551,16 +527,16 @@ export class Stage {
     const from = chosen.group.position.clone();
     const to = new THREE.Vector3(0, 0, 0);
     chosen.float = 0.35;
-    this.tw.run(cyber ? 0.9 : 1.2, (e) => {
+    this.tw.run(0.9, (e) => {
       chosen.group.position.lerpVectors(from, to, e);
-      chosen.group.rotation.y = Math.sin(e * Math.PI) * (cyber ? 0.6 : 0.3);
-    }, cyber ? ease.outExpo : ease.inOutCubic);
+      chosen.group.rotation.y = Math.sin(e * Math.PI) * 0.6;
+    }, ease.outExpo);
 
     this._aim(this._focusCam());
 
     // 准备展品：底座 + 手办（先藏在盒子里）
     await this._prepareExhibit(def);
-    await this.tw.run(cyber ? 0.9 : 1.2, () => {});
+    await this.tw.run(0.9, () => {});
   }
 
   _fit(height, frac) {
@@ -612,7 +588,7 @@ export class Stage {
   async _prepareExhibit(def) {
     this._disposeExhibit();
     const group = new THREE.Group();
-    const base = buildBase(this.world, def.rarity);
+    const base = buildBase('y2036', def.rarity);
     base.visible = false;
     group.add(base);
     const holder = new THREE.Group();
@@ -620,12 +596,12 @@ export class Stage {
     group.add(holder);
     const figure = await this._loadFigure(def);
     holder.add(figure.root);
-    const eggs = def.hotspots.map((h) => (def.model && h.prop ? makeEgg(h.prop) : null));
+    const eggs = def.hotspots.map((h) => (h.prop ? makeEgg(h.prop) : null));
     eggs.forEach((e) => { if (e) figure.root.add(e.root); });
     figure.root.visible = false;
     this.scene.add(group);
 
-    // 赛博：自下而上的扫描显形（裁剪平面）
+    // 自下而上的扫描显形（裁剪平面）
     const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), -1);
     figure.root.traverse((o) => {
       if (o.material) {
@@ -636,7 +612,7 @@ export class Stage {
     const scan = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.008, 6, 120), new THREE.MeshBasicMaterial({ color: new THREE.Color(def.rarity === 'SSR' ? GOLD : GLOW).multiplyScalar(2.5), toneMapped: false, transparent: true, opacity: 0 }));
     scan.rotation.x = Math.PI / 2;
     group.add(scan);
-    const aurora = def.rarity === 'SSR' ? buildAurora(this.world) : null;
+    const aurora = def.rarity === 'SSR' ? buildAurora('y2036') : null;
     if (aurora) group.add(aurora);
 
     this.exhibit = { eggs, group, base, holder, figure, clip, scan, aurora, def, hotspots: def.hotspots.map((h) => new THREE.Vector3(...h.pos)) };
@@ -644,9 +620,15 @@ export class Stage {
   }
 
   async _loadFigure(def) {
-    const figure = makeModel(def, { independentMaterials: true });
-    await figure.ready;
-    return figure;
+    if (def.model) {
+      try {
+        return await loadModel(def);      // 等 20 秒还没来就先用立绘
+      } catch (err) {
+        console.warn(`[MINGZHU] 模型加载失败，先用立绘：${def.model}`, err);
+        try { return await loadStandee(def); } catch { /* 立绘也没有，才用代码小人 */ }
+      }
+    }
+    return buildFigure(def);
   }
 
   shakeBox(power = 1) {
@@ -662,17 +644,16 @@ export class Stage {
     this.mode = 'opening';
     const b = this.chosen;
     const ex = this.exhibit;
-    const cyber = this.world === 'cyber';
-    const lights = this.envs[this.world].lights;
-    const keyI = lights.key.intensity;
+    const cold = this.envs.cyber.lights.key, warm = this.envs.y2036.lights.key;
+    const coldI = cold.intensity, warmI = warm.intensity;
 
     // 1. 蓄力：盒子越抖越厉害，镜头推近，光线收紧
     this._aim(this._chargeCam());
     hooks.charge?.();
     await this.tw.run(isSSR ? 1.5 : 0.95, (e) => {
-      b.shake.value = Math.sin(this.time * (40 + e * 30)) * e * (cyber ? 0.9 : 0.6);
-      b.inner.position.y = cyber ? e * 0.08 : Math.abs(Math.sin(this.time * 18)) * e * 0.12;
-      lights.key.intensity = keyI * (1 - e * (isSSR ? 0.85 : 0.45));
+      b.shake.value = Math.sin(this.time * (40 + e * 30)) * e * 0.9;
+      b.inner.position.y = e * 0.08;
+      cold.intensity = coldI * (1 - e * (isSSR ? 0.85 : 0.45));
       this.cam.shake = e * 0.03;
     }, ease.inQuad);
 
@@ -682,67 +663,49 @@ export class Stage {
       await this.tw.run(0.7, (e) => { ex.aurora.userData.mat.uniforms.uAmp.value = e; b.shake.value = 0; }, ease.inOutSine);
     }
 
-    // 2. 爆开
+    // 2. 爆开：闪白的一瞬间，冷色布景换成暖色
     hooks.burst?.();
+    this.setTone('y2036');
+    cold.intensity = coldI;
+    warm.intensity = warmI * 0.5;
     b.shake.value = 0;
     this.cam.shake = isSSR ? 0.22 : 0.12;
     ex.figure.root.visible = true;
     ex.base.visible = true;
     ex.base.scale.setScalar(0.6);
-    this.tw.run(cyber ? 0.6 : 0.9, (e) => ex.base.scale.setScalar(0.6 + e * 0.4), cyber ? ease.outExpo : ease.outBack);
+    this.tw.run(0.6, (e) => ex.base.scale.setScalar(0.6 + e * 0.4), ease.outExpo);
     const center = new THREE.Vector3(0, 0.4, 0);
-    if (cyber) {
-      this.sparks.burst(center, isSSR ? 1.5 : 1, isSSR ? GOLD : GLOW);
-      this.confetti.burst(center, isSSR ? 1.5 : 1, isSSR ? 'gold' : 'cyber');
-      const flying = Object.values(b.panels).map((p) => {
-        const dir = new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 1.5 + 0.4, (Math.random() - 0.5) * 2);
-        if (p.userData.name === 'front') dir.set((Math.random() - 0.5), 0.6, 3);
-        if (p.userData.name === 'left') dir.x = -3;
-        if (p.userData.name === 'right') dir.x = 3;
-        if (p.userData.name === 'top') dir.y = 4;
-        return { p, from: p.position.clone(), dir, spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3) };
+    this.sparks.burst(center, isSSR ? 1.5 : 1, isSSR ? GOLD : GLOW);
+    this.confetti.burst(center, isSSR ? 1.5 : 1, isSSR ? 'gold' : 'y2036');
+    const flying = Object.values(b.panels).map((p) => {
+      const dir = new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 1.5 + 0.4, (Math.random() - 0.5) * 2);
+      if (p.userData.name === 'front') dir.set((Math.random() - 0.5), 0.6, 3);
+      if (p.userData.name === 'left') dir.x = -3;
+      if (p.userData.name === 'right') dir.x = 3;
+      if (p.userData.name === 'top') dir.y = 4;
+      return { p, from: p.position.clone(), dir, spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3) };
+    });
+    this.tw.run(1.1, (e) => {
+      flying.forEach(({ p, from, dir, spin }) => {
+        if (p.userData.name === 'bottom') return;
+        p.position.copy(from).addScaledVector(dir, e * 2.6);
+        p.rotation.set(spin.x * e, spin.y * e, spin.z * e);
       });
-      this.tw.run(1.1, (e) => {
-        flying.forEach(({ p, from, dir, spin }) => {
-          if (p.userData.name === 'bottom') return;
-          p.position.copy(from).addScaledVector(dir, e * 2.6);
-          p.rotation.set(spin.x * e, spin.y * e, spin.z * e);
-        });
-        b.setOpacity(1 - e);
-      }, ease.outExpo).then(() => { Object.values(b.panels).forEach((p) => { p.visible = false; }); });
+      b.setOpacity(1 - e);
+    }, ease.outExpo).then(() => { Object.values(b.panels).forEach((p) => { p.visible = false; }); });
 
-      // 扫描显形
-      ex.scan.material.opacity = 1;
-      await this.tw.run(isSSR ? 1.7 : 1.25, (e) => {
-        const y = e * 2.75;
-        ex.clip.constant = y + ex.holder.position.y;
-        ex.scan.position.y = ex.holder.position.y + y;
-        ex.scan.scale.setScalar(1 - e * 0.25);
-        lights.key.intensity = lerp(lights.key.intensity, keyI, 0.1);
-      }, ease.inOutCubic);
-      this.tw.run(0.4, (e) => { ex.scan.material.opacity = 1 - e; });
-    } else {
-      // 纸盒：顶盖向后翻，四面向外倒下，带一点回弹
-      const P = b.panels;
-      this.tw.run(0.6, (e) => { P.top.rotation.x = -e * 2.1; }, ease.outBack);
-      this.tw.run(1.0, (e) => {
-        P.front.rotation.x = e * Math.PI / 2;
-        P.back.rotation.x = -e * Math.PI / 2;
-        P.left.rotation.z = e * Math.PI / 2;
-        P.right.rotation.z = -e * Math.PI / 2;
-      }, ease.outBounce, 0.12);
-      this.confetti.burst(center, isSSR ? 1.5 : 1, isSSR ? 'gold' : 'y2036');
-      ex.figure.root.scale.setScalar(0.001);
-      ex.clip.constant = 100;
-      await this.tw.run(0.9, (e) => {
-        ex.figure.root.scale.setScalar(Math.max(0.001, e));
-        lights.key.intensity = lerp(keyI * 0.5, keyI, e);
-      }, ease.outElastic, 0.15);
-      // 纸板慢慢淡出，把舞台让给手办
-      this.tw.run(0.8, (e) => b.setOpacity(1 - e), ease.inOutSine, 1.0).then(() => { Object.values(P).forEach((p) => { p.visible = false; }); });
-    }
+    // 扫描显形
+    ex.scan.material.opacity = 1;
+    await this.tw.run(isSSR ? 1.7 : 1.25, (e) => {
+      const y = e * 2.75;
+      ex.clip.constant = y + ex.holder.position.y;
+      ex.scan.position.y = ex.holder.position.y + y;
+      ex.scan.scale.setScalar(1 - e * 0.25);
+      warm.intensity = lerp(warmI * 0.5, warmI, e);
+    }, ease.inOutCubic);
+    this.tw.run(0.4, (e) => { ex.scan.material.opacity = 1 - e; });
 
-    lights.key.intensity = keyI;
+    warm.intensity = warmI;
     ex.clip.constant = 100;
     if (ex.aurora) this.tw.run(3.2, (e) => { ex.aurora.userData.mat.uniforms.uAmp.value = lerp(1, 0, e); }, ease.inOutSine, 0.8).then(() => { if (ex.aurora) ex.aurora.visible = false; });
 
@@ -752,29 +715,30 @@ export class Stage {
     hooks.revealed?.();
   }
 
-  async backToShelf() {
-    const cyber = this.world === 'cyber';
+  async backToShelf(hooks = {}) {
     const ex = this.exhibit;
     this.mode = 'leaving';
     if (ex) {
-      await this.tw.run(cyber ? 0.5 : 0.7, (e) => {
+      await this.tw.run(0.5, (e) => {
         ex.group.scale.setScalar(1 - e * 0.98);
       }, ease.inOutCubic);
     }
     this._disposeExhibit();
+    hooks.swap?.();
+    this.setTone('cyber');
     this.confetti.clear();
     this.chosen = null;
-    const list = this.shelves[this.world];
+    const list = this.shelf;
     list.forEach((b, i) => {
       b.reset();
       b.float = 1;
       b.group.rotation.set(0, 0, 0);
       b.group.position.set(b.home.x, b.home.y, b.home.z - 2);
       b.setOpacity(0);
-      this.tw.run(cyber ? 0.8 : 1.1, (e) => {
+      this.tw.run(0.8, (e) => {
         b.group.position.z = lerp(b.home.z - 2, b.home.z, e);
         b.setOpacity(e);
-      }, cyber ? ease.outExpo : ease.outCubic, i * 0.07);
+      }, ease.outExpo, i * 0.07);
     });
     this.setPanelOffset(0);
     this.zoom = 0;
@@ -786,14 +750,11 @@ export class Stage {
   _disposeExhibit() {
     if (!this.exhibit) return;
     this.scene.remove(this.exhibit.group);
-    const body = this.exhibit.figure.root.getObjectByName('body');
-    if (body) body.removeFromParent();
     this.exhibit.group.traverse((o) => {
       o.geometry?.dispose?.();
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       ms.forEach((m) => { m.map?.dispose?.(); m.dispose?.(); });
     });
-    this.exhibit.figure.dispose();
     this.exhibit = null;
   }
 
@@ -863,7 +824,7 @@ export class Stage {
 
   _click() {
     if (this.mode === 'shelf') {
-      const hit = this._pick(this.shelves[this.world].map((b) => b.group));
+      const hit = this._pick(this.shelf.map((b) => b.group));
       if (hit) {
         const b = hit.object.userData.box;
         if (b) this.cb.onPickBox?.(b.index);
@@ -907,7 +868,7 @@ export class Stage {
 
     // 货架悬停
     if (this.mode === 'shelf' && !this.pointer.down && !isTouch()) {
-      const hit = this._pick(this.shelves[this.world].map((b) => b.group));
+      const hit = this._pick(this.shelf.map((b) => b.group));
       const hb = hit ? hit.object.userData.box : null;
       if (hb !== this.hoverBox) { this.hoverBox = hb; this.cb.onHoverBox?.(hb ? hb.index : null); }
       this.canvas.style.cursor = hb ? 'pointer' : 'default';
@@ -916,7 +877,7 @@ export class Stage {
     } else if (this.mode === 'focus') {
       this.canvas.style.cursor = 'ew-resize';
     }
-    for (const b of this.shelves[this.world]) {
+    for (const b of this.shelf) {
       const hov = b === this.hoverBox && this.mode === 'shelf';
       b.tiltX.target = hov ? -this.pointer.y * 0.12 : 0;
       b.tiltY.target = hov ? this.pointer.x * 0.25 : 0;
@@ -927,6 +888,7 @@ export class Stage {
     const ex = this.exhibit;
     if (ex) {
       ex.figure.tick?.(t, dt);
+      ex.figure.face?.(this.camera);
       ex.eggs.forEach((e) => e?.tick(t));
       if (ex.base.userData.spin) ex.base.userData.spin.rotation.z = t * 0.12;
       if (this.mode === 'inspect') {
@@ -985,14 +947,15 @@ export class Stage {
     const center = new THREE.Vector3();
     ex.holder.getWorldPosition(center);
     const camDir = new THREE.Vector3().subVectors(this.camera.position, center).setY(0).normalize();
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(ex.holder.getWorldQuaternion(new THREE.Quaternion())).dot(camDir);   // 她的正面对着镜头多少
     const { w, h } = this.size;
-    ex.hotspots.forEach((p) => {
+    ex.hotspots.forEach((p, i) => {
       v.copy(p);
       ex.holder.localToWorld(v);
       const radial = new THREE.Vector3(v.x - center.x, 0, v.z - center.z);
       const facing = radial.lengthSq() < 0.01 ? 1 : radial.normalize().dot(camDir);
       v.project(this.camera);
-      out.push({ x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible: facing > -0.15, depth: facing });
+      out.push({ x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible: facing > -0.15 || (!!ex.def.hotspots[i].front && fwd > 0.25), depth: facing });
     });
     this.cb.onHotspots?.(out);
   }

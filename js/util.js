@@ -67,3 +67,6 @@ export class Spring {
 
 export const isTouch = () => matchMedia('(pointer: coarse)').matches;
 export const isPortrait = () => innerHeight > innerWidth;
+
+/* 按标点断行：一句话拆成几小段，换行只发生在标点后面，不会把词拆开 */
+export const phrases = (s) => s.match(/[^，。！？]+[，。！？]*/g).map((p) => `<span class="ph">${p}</span>`).join('');

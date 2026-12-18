@@ -1,8 +1,10 @@
-/* 访客自己的盲盒小人：长相来自照片（或手动捏），姿势和道具来自标签与一句话描述。 */
+/* 访客自己的盲盒小人：长相来自照片（或手动捏），用和韩明珠同一个真模型换装（doll.js）；道具来自标签与一句话描述。 */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { materialKit, buildBody, mesh, canvasTexture } from './figure.js';
 import { makeEgg } from './eggs.js';
+import { loadDoll, makeDoll } from './doll.js';
+import { moldFace, depthMap } from './facemold.js';
 
 /* ---- 特质：说到这些词，就配上对应的道具和表情 ----
    at：hand 拿在手里 / hold 双手捧着 / floor 放脚边 / float 飘在旁边；face：sleep 闭眼 smile 笑眼 */
@@ -32,7 +34,7 @@ export function readTraits(tags = [], words = '') {
   return [...new Set([...said.slice(0, 2), ...tags, ...said])].slice(0, 4);
 }
 
-const M3 = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
+const M3 = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.48, ...o });
 const card = (w, h, draw) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: canvasTexture(384, Math.round(384 * h / w), draw), transparent: true, side: THREE.DoubleSide, toneMapped: false })); return p; };
 const say = (g, s, x, y, px, c) => { g.fillStyle = c; g.font = `700 ${px}px "MZ Round",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); };
 const pill = (g, w, h, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, h * 0.32); g.fill(); };
@@ -40,7 +42,13 @@ const egg = (type, s = 1) => { const e = makeEgg({ type, at: [0, 0, 0], s }); re
 const grp = (fn) => { const root = new THREE.Group(), add = (o) => { root.add(o); return o; }; const tick = fn(add, root); return { root, tick }; };
 const S = (r, m, x, y, z) => mesh(new THREE.SphereGeometry(r, 24, 18), m, x, y, z);
 const C = (a, b, h, m, x, y, z) => mesh(new THREE.CylinderGeometry(a, b, h, 28), m, x, y, z);
-const B = (w, h, d, m, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z);
+/* 圆角方块：和手办一样边角都是圆的 */
+const B = (w, h, d, m, x, y, z) => {
+  const b = Math.min(w, h, d) * 0.28, r = Math.min(w, h) * 0.2, W = w / 2 - b, H = h / 2 - b, q = Math.min(r, W, H), s = new THREE.Shape();
+  s.moveTo(-W + q, -H); s.lineTo(W - q, -H); s.quadraticCurveTo(W, -H, W, -H + q); s.lineTo(W, H - q); s.quadraticCurveTo(W, H, W - q, H); s.lineTo(-W + q, H); s.quadraticCurveTo(-W, H, -W, H - q); s.lineTo(-W, -H + q); s.quadraticCurveTo(-W, -H, -W + q, -H);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 5, curveSegments: 8 }); g.translate(0, 0, -(d / 2 - b));
+  return mesh(g, m, x, y, z);
+};
 
 const pet = (dog) => grp((add) => {
   const fur = M3(dog ? 0xe0a763 : 0xf2efe9), dk = M3(0x26242b), in_ = M3(dog ? 0xa86f38 : 0xf2a9a2);
@@ -67,24 +75,37 @@ const MAKE = {
   travel: () => grp((add) => { const d = M3(0x2d2c36); add(B(0.28, 0.18, 0.1, d, 0, 0, 0)); add(B(0.09, 0.045, 0.08, d, 0.02, 0.11, 0)); add(B(0.28, 0.05, 0.102, M3(0xe8643f), 0, 0.02, 0)); const l = add(C(0.066, 0.066, 0.09, M3(0xd6dae0, { metalness: 0.6, roughness: 0.3 }), 0, 0, 0.08)); l.rotation.x = Math.PI / 2; const g = add(C(0.046, 0.046, 0.092, M3(0x3b4cc0, { roughness: 0.15 }), 0, 0, 0.081)); g.rotation.x = Math.PI / 2; }),
   sing: () => egg('mic', 0.95),
   food: () => grp((add) => { const pts = [[0, 0], [0.11, 0], [0.2, 0.07], [0.25, 0.18]].map(([r, y]) => new THREE.Vector2(r, y)); add(mesh(new THREE.LatheGeometry(pts, 40), M3(0xffffff, { side: THREE.DoubleSide }), 0, -0.1, 0)); const s = add(mesh(new THREE.CircleGeometry(0.232, 36), M3(0xd98a3d), 0, 0.055, 0)); s.rotation.x = -Math.PI / 2; for (let i = 0; i < 6; i++) { const n = add(mesh(new THREE.TorusGeometry(0.05 + (i % 3) * 0.03, 0.013, 8, 22), M3(0xf6d68a), Math.cos(i * 2.1) * 0.07, 0.066 + i * 0.005, Math.sin(i * 2.1) * 0.07)); n.rotation.x = Math.PI / 2; } const e = add(S(0.06, M3(0xffffff), 0.09, 0.07, 0.07)); e.scale.y = 0.5; add(S(0.028, M3(0xffb02e), 0.09, 0.096, 0.07)); }),
-  drink: () => grp((add) => { add(C(0.085, 0.068, 0.2, M3(0xe9c9a0), 0, 0.03, 0)); add(C(0.088, 0.088, 0.02, M3(0xffffff), 0, 0.14, 0)); const st = add(C(0.012, 0.012, 0.16, M3(0xff5f6d), 0.02, 0.22, 0)); st.rotation.z = -0.15; for (let i = 0; i < 7; i++) add(S(0.015, M3(0x33211a), Math.cos(i * 0.9) * 0.066, -0.045 + (i % 2) * 0.024, Math.sin(i * 0.9) * 0.066)); }),
+  drink: () => grp((add) => {      // 奶茶：上深下浅，珍珠沉在底下
+    add(mesh(new THREE.LatheGeometry([[0, -0.085], [0.062, -0.085], [0.07, -0.075], [0.09, 0.115], [0.094, 0.125]].map(([r, y]) => new THREE.Vector2(r, y)), 40), M3(0xe6bd8c, { roughness: 0.25 }), 0, 0, 0));
+    add(mesh(new THREE.LatheGeometry([[0.0885, 0.05], [0.0945, 0.118]].map(([r, y]) => new THREE.Vector2(r, y)), 40), M3(0xfff1da, { roughness: 0.3 }), 0, 0, 0));
+    const lid = add(S(0.093, M3(0xffffff, { transparent: true, opacity: 0.55, roughness: 0.1 }), 0, 0.125, 0)); lid.scale.y = 0.55; const ring = add(mesh(new THREE.TorusGeometry(0.094, 0.0085, 10, 40), M3(0xffffff), 0, 0.126, 0)); ring.rotation.x = Math.PI / 2;
+    const st = add(C(0.013, 0.013, 0.24, M3(0xff6b6b), 0.022, 0.2, 0)); st.rotation.z = -0.16;
+    for (let i = 0; i < 16; i++) { const r = i % 2, a = i * 0.785 + r * 0.39; const o = add(S(0.0165, M3(0x3a2318, { roughness: 0.2 }), Math.cos(a) * (0.066 + r * 0.004), -0.058 + r * 0.032, Math.sin(a) * (0.066 + r * 0.004))); o.scale.setScalar(0.95); }
+  }),
   cat: () => pet(false), dog: () => pet(true),
   draw: () => grp((add) => { const p = add(C(0.17, 0.17, 0.022, M3(0xe9c28f), 0, 0.02, 0.02)); p.rotation.x = Math.PI / 2 - 0.2; p.scale.x = 1.2; [[-0.1, 0.06, 0xff5f6d], [0, 0.11, 0xffbf4d], [0.1, 0.06, 0x3f6bff], [-0.05, -0.05, 0x49d7ab]].forEach(([x, y, c]) => { const o = add(S(0.034, M3(c), x, y + 0.02, 0.045)); o.scale.z = 0.5; }); }),
   sport: () => grp((add, root) => { const b = add(S(0.16, M3(0xf08a3c), 0, 0.16, 0)); for (const r of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) { const l = mesh(new THREE.TorusGeometry(0.161, 0.006, 8, 48), M3(0x33211a)); l.rotation.set(r[0], r[1], 0); b.add(l); } return (t) => { b.position.y = 0.16 + Math.abs(Math.sin(t * 3)) * 0.14; b.rotation.y = t; }; }),
   game: () => grp((add) => { const m = M3(0xf3f5ff); const b = add(mesh(new THREE.CapsuleGeometry(0.075, 0.17, 8, 20), m)); b.rotation.z = Math.PI / 2; for (const s of [-1, 1]) add(S(0.075, m, s * 0.115, -0.045, 0.01)); add(B(0.065, 0.02, 0.02, M3(0x26307a), -0.09, 0.01, 0.075)); add(B(0.02, 0.065, 0.02, M3(0x26307a), -0.09, 0.01, 0.075)); [[0.07, 0.01, 0xff5f6d], [0.115, 0.01, 0x3f6bff], [0.092, 0.036, 0xffbf4d], [0.092, -0.016, 0x49d7ab]].forEach(([x, y, c]) => add(S(0.014, M3(c), x, y, 0.075))); }),
-  work: () => grp((add) => { add(B(0.36, 0.02, 0.25, M3(0xc9cedb), 0, 0.2, 0)); add(B(0.4, 0.19, 0.28, M3(0x6f7fe8), 0, 0.095, 0)); const s = new THREE.Group(); s.position.set(0, 0.21, -0.12); s.rotation.x = -0.2; s.add(B(0.36, 0.24, 0.014, M3(0xc9cedb), 0, 0.12, 0)); const c = card(0.33, 0.21, (g, w, h) => { g.fillStyle = '#1c2470'; g.fillRect(0, 0, w, h); say(g, 'DDL', w / 2, h / 2, h * 0.48, '#ffbf4d'); }); c.position.set(0, 0.12, 0.008); s.add(c); add(s); }),
+  work: () => grp((add) => {      // 两本书垫着一台电脑
+    const book = (y, c, ry) => { const g = new THREE.Group(); g.position.y = y; g.rotation.y = ry; g.add(B(0.42, 0.085, 0.31, M3(c), 0, 0, 0), B(0.4, 0.058, 0.3, M3(0xfff6e2), 0.018, 0, 0.012)); add(g); };
+    book(0.043, 0xee6f4c, 0.1); book(0.128, 0x49b98f, -0.08);
+    const metal = M3(0xdfe3ee, { metalness: 0.25, roughness: 0.35 }); add(B(0.38, 0.022, 0.26, metal, 0, 0.182, 0)); add(B(0.32, 0.008, 0.12, M3(0x3a4068), 0, 0.194, -0.035)); add(B(0.1, 0.006, 0.06, M3(0xc3c8d8), 0, 0.194, 0.075));
+    const s = new THREE.Group(); s.position.set(0, 0.19, -0.125); s.rotation.x = -0.28; s.add(B(0.38, 0.26, 0.018, metal, 0, 0.13, 0));
+    const c = card(0.34, 0.215, (g, w, h) => { g.fillStyle = '#1c2470'; g.beginPath(); g.roundRect(0, 0, w, h, 22); g.fill(); say(g, 'DDL', w / 2, h / 2, h * 0.48, '#ffbf4d'); }); c.position.set(0, 0.132, 0.0105); s.add(c); add(s);
+  }),
   read: () => grp((add) => { for (const s of [-1, 1]) { const b = add(B(0.2, 0.26, 0.025, M3(0xee6f4c), s * 0.098, 0, 0)); b.rotation.y = -s * 0.3; const p = add(B(0.18, 0.235, 0.02, M3(0xfff8ea), s * 0.095, 0, 0.018)); p.rotation.y = -s * 0.3; } }),
   plant: () => grp((add, root) => { add(C(0.12, 0.09, 0.17, M3(0xe8805a), 0, 0.085, 0)); add(C(0.135, 0.135, 0.035, M3(0xf09a76), 0, 0.175, 0)); const lv = []; for (let i = 0; i < 7; i++) { const a = i * 0.9, l = add(S(0.07, M3(i % 2 ? 0x4fb86a : 0x6fd08a), Math.cos(a) * 0.075, 0.29 + (i % 3) * 0.05, Math.sin(a) * 0.075)); l.scale.set(0.5, 1.5, 0.5); l.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); lv.push(l); } return (t) => lv.forEach((l, i) => { l.position.x = Math.cos(i * 0.9) * 0.075 + Math.sin(t * 1.6 + i) * 0.006; }); }),
 };
 
-export const LOOK0 = { hair: 'short', fringe: 'side', glasses: 'none', skin: '#f2cdb4', hairColor: '#2a2530', cloth: '#ffbf4d' };
+export const LOOK0 = { hair: 'short', fringe: 'side', glasses: 'none', skin: '#f2cdb4', hairColor: '#2a2530', cloth: '#ffbf4d', pants: '#3b4058' };
 export const OPTIONS = {
-  hair: [['short', '短发'], ['bob', '齐耳'], ['long', '披肩'], ['low', '低马尾'], ['tail', '高马尾'], ['bun', '丸子头'], ['curly', '卷发']],
-  fringe: [['full', '齐刘海'], ['side', '斜刘海'], ['none', '露额头']],
+  hair: [['crop', '利落短发'], ['bald', '光头'], ['short', '短发'], ['bob', '齐耳'], ['long', '披肩'], ['low', '低马尾'], ['tail', '高马尾'], ['bun', '丸子头'], ['curly', '卷发']],
+  fringe: [['side', '斜刘海'], ['full', '齐刘海'], ['none', '露额头']],
   glasses: [['none', '不戴眼镜'], ['silver', '银框'], ['black', '黑框'], ['round', '圆框']],
   hairColor: ['#1f1d26', '#4a3026', '#7a4a2c', '#b98345', '#e3c27e', '#b5483a', '#8a8fa3', '#5d6bd8', '#e58bb0'],
   skin: ['#fbe0cd', '#f2cdb4', '#e2b08c', '#c98f66', '#9a6642', '#6b4329'],
   cloth: ['#ffbf4d', '#ee6f4c', '#e58bb0', '#49b98f', '#3f8fe8', '#5d4fd0', '#f4f2ee', '#8a8f9c', '#2b2d38'],
+  pants: ['#3b4058', '#2a2a30', '#5a4a42', '#6d8bb5', '#8f9098', '#d8cdb8', '#f1efe9'],
 };
 
 /* 下装颜色跟着上衣走：浅色上衣配深色，深色上衣配浅色 */
@@ -94,7 +115,7 @@ function partner(hex, world) {
   return world === 'cyber' ? 0xf3f5ff : 0xf1e6d2;
 }
 
-export function buildAvatar({ look, traits, world }) {
+export function buildAvatar({ look, traits, world }, kit, molded = null) {
   const M = materialKit(world);
   for (const [k, c] of [['skin', look.skin], ['hair', look.hairColor], ['cloth', look.cloth]]) { M[k] = M[k].clone(); M[k].color.set(c); }
   M.cloth2 = M.cloth2.clone(); M.cloth2.color.setHex(partner(look.cloth, world));
@@ -104,22 +125,25 @@ export function buildAvatar({ look, traits, world }) {
   const put = traits.map((k) => { const at = TRAITS[k].at, inHand = at === 'hand' || at === 'hold'; if (inHand && room.grip) { room.grip = 0; return [k, at]; } return [k, at === 'float' ? 'float' : 'floor']; });
   const grip = put.find((p) => p[1] === 'hand' || p[1] === 'hold')?.[1];
   const face = traits.map((k) => TRAITS[k].face).find(Boolean);
-  const pose = {
-    ...(grip === 'hold' ? { l: [-1.02, 0.4], r: [-1.02, -0.4] } : grip === 'hand' ? { l: [0.05, -0.22], r: [-1.45, 0.12] } : face === 'sleep' ? { l: [-0.12, -0.16], r: [-0.12, 0.16] } : { l: [0.05, -0.24], r: [-0.25, 2.35] }),
-    tilt: face === 'sleep' ? -0.13 : 0.07, sleep: face === 'sleep', smile: face === 'smile',
-  };
-  const body = buildBody(pose, M, look);
-  root.add(body.group);
+  let body = null;
+  if (kit) root.add(makeDoll(kit, look, grip === 'hold' ? 'both' : grip === 'hand' ? 'hand' : null, molded).root);
+  else {      // 真模型没下载下来时的替身
+    const pose = {
+      ...(grip === 'hold' ? { l: [-1.02, 0.4], r: [-1.02, -0.4] } : grip === 'hand' ? { l: [0.05, -0.22], r: [-1.45, 0.12] } : face === 'sleep' ? { l: [-0.12, -0.16], r: [-0.12, 0.16] } : { l: [0.05, -0.24], r: [-0.25, 2.35] }),
+      tilt: face === 'sleep' ? -0.13 : 0.07, sleep: face === 'sleep', smile: face === 'smile',
+    };
+    body = buildBody(pose, M, look);
+    root.add(body.group);
+  }
   put.forEach(([k, at]) => {
     const p = MAKE[k]();
     if (p.tick) ticks.push(p.tick);
-    if (at === 'hold') { p.root.position.set(0, 0.83, 0.47); root.add(p.root); }
-    else if (at === 'hand') { const h = new THREE.Group(); h.position.set(0.29, 0.97, 0.47); h.add(p.root); root.add(h); }
+    if (at === 'hold') { p.root.position.set(0, kit ? 0.87 : 0.83, kit ? 0.4 : 0.47); root.add(p.root); }
+    else if (at === 'hand') { const h = new THREE.Group(); h.position.set(...(kit ? [0.37, 0.96, 0.3] : [0.29, 0.97, 0.47])); h.add(p.root); root.add(h); }
     else { const s = room[at].shift(); p.root.position.set(s[0], s[1], s[2]); if (s[3]) p.root.rotation.y = s[3]; root.add(p.root); if (at === 'floor' && TRAITS[k].at !== 'floor') p.root.position.y = 0.17; }
   });
-  const tilt = body.head.rotation.z;
-  ticks.push((t) => { body.group.position.y = Math.sin(t * 1.8) * 0.008; body.head.rotation.z = tilt + Math.sin(t * 0.9) * 0.03; body.head.rotation.y = Math.sin(t * 0.6) * 0.06; });
-  return { root, tick: (t) => ticks.forEach((f) => f(t)), free() { root.traverse((o) => { o.geometry?.dispose(); const m = o.material; if (m) { m.map?.dispose?.(); m.dispose(); } }); Object.values(M).forEach((m) => m.dispose()); } };
+  if (body) { const tilt = body.head.rotation.z; ticks.push((t) => { body.group.position.y = Math.sin(t * 1.8) * 0.008; body.head.rotation.z = tilt + Math.sin(t * 0.9) * 0.03; body.head.rotation.y = Math.sin(t * 0.6) * 0.06; }); }
+  return { root, tick: (t) => ticks.forEach((f) => f(t)), free() { root.traverse((o) => { o.geometry?.dispose(); const m = o.material; if (m) { if (!m.userData.keep) m.map?.dispose?.(); m.dispose(); } }); Object.values(M).forEach((m) => m.dispose()); } };
 }
 
 /* 预览台：能拖着转，也负责给通行证拍立绘 */
@@ -127,11 +151,12 @@ export class AvatarView {
   constructor(canvas) {
     this.canvas = canvas;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.setClearColor(0, 0); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
+    r.setClearColor(0, 0); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 0.92;
     const scene = this.scene = new THREE.Scene(), pm = new THREE.PMREMGenerator(r);
     scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5; pm.dispose();
     const key = new THREE.DirectionalLight(0xfff4e4, 2.3); key.position.set(-2.2, 3.6, 5);
-    scene.add(key, new THREE.HemisphereLight(0xdfe5ff, 0x6a70b0, 1.1));
+    const back = new THREE.DirectionalLight(0xdfe6ff, 1.5); back.position.set(2, 3, -4);
+    scene.add(key, back, new THREE.HemisphereLight(0xdfe5ff, 0x6a70b0, 1.1));
     this.cam = new THREE.PerspectiveCamera(24, 1, 0.1, 40);
     this.t = 0; this.yaw = -0.22; this.spin = 0; this.pop = 1; this.on = false;
     let x = null;
@@ -139,9 +164,17 @@ export class AvatarView {
     canvas.addEventListener('pointermove', (e) => { if (x === null) return; this.spin = (e.clientX - x) * 0.012; this.yaw += this.spin; x = e.clientX; });
     for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { x = null; });
   }
-  set(def) {
+  /* 第一次要下载模型，之后立刻换。返回 true 表示用上了真模型 */
+  async set(def) {
+    const job = this.job = (this.job || 0) + 1;
+    const kit = await loadDoll().catch((e) => { console.error('小人模型没下载下来', e); return null; });
+    let face = null;      // 传了照片：照着捏脸。捏不出来就用原来的脸，不耽误生成
+    if (kit && (def.photo || def.look.hair === 'crop' || def.look.hair === 'bald' || def.look.fringe === 'none')) face = await Promise.all([moldFace(def.photo, def.look), depthMap()]).then(([f, depth]) => ({ ...f, depth })).catch((e) => { console.error('脸没捏出来', e); return null; });
+    if (job !== this.job) { face?.map.dispose(); return this.ready; }
+    this.face?.map.dispose(); this.face = face;
     if (this.fig) { this.scene.remove(this.fig.root); this.fig.free(); }
-    this.fig = buildAvatar(def); this.scene.add(this.fig.root); this.pop = 0;
+    this.fig = buildAvatar(def, kit, face); this.scene.add(this.fig.root); this.pop = 0;
+    return !!kit;
   }
   frame(dt) {
     if (!this.fig) return;
