@@ -91,7 +91,7 @@ function layout(q, m, see = {}, eye = null) {
 
 const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, srgb = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 let blankP = null;
-const blank = () => blankP ??= new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); ok({ art: g.getImageData(0, 0, 256, 256).data, img: i }); }; i.onerror = () => { blankP = null; no(new Error('face.png')); }; i.src = new URL('../assets/avatar/face.png?v=36', import.meta.url).href; });
+const blank = () => blankP ??= new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0); ok({ art: g.getImageData(0, 0, 256, 256).data, img: i }); }; i.onerror = () => { blankP = null; no(new Error('face.png')); }; i.src = new URL('../assets/avatar/face.png?v=37', import.meta.url).href; });
 
 /* 眼睛：眼白、虹膜、上睫毛线、双眼皮，按本人的六个眼角点画 */
 function drawEye(g, o, s, iris, hair) {

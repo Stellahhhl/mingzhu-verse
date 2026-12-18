@@ -56,7 +56,7 @@ function sign({ text, w, h, at, rx = 0, ry = 0, bg = '#f3dfb4', fg = '#4a2a14' }
 
 /* 模型没下载下来时的替身：同一个模型拍的立绘，始终朝着镜头。 */
 export async function loadStandee(def) {
-  const map = await new THREE.TextureLoader().loadAsync(`assets/img/face/${def.id}-full.webp?v=36`);
+  const map = await new THREE.TextureLoader().loadAsync(`assets/img/face/${def.id}-full.webp?v=37`);
   map.colorSpace = THREE.SRGBColorSpace;
   const root = new THREE.Group();
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.2446, 2.8058), new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.02, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));

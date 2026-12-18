@@ -1,7 +1,7 @@
 /* 更准的识别：MediaPipe 人脸 478 点 + 头发分割（Google，Apache-2.0），都放在自己网站里，在访客的设备上运行。
    程序去掉了使用统计上传，不会往外发任何东西。许可证在 js/vendor/mediapipe/LICENSE。
    设备太旧、下载失败时 face.js 会改用原来的小模型。 */
-const BASE = new URL('..', import.meta.url), V = '?v=36';
+const BASE = new URL('..', import.meta.url), V = '?v=37';
 /* 识别工具切成了小块（tools/pack_ai.py）。网不稳时断了哪块只补哪块，已经下好的不重来 */
 const PACK = {"parts": 21, "total": 8325932, "files": [156600, 336883, 14754812, 3758596, 781618]};
 const got = []; let bytes = 0, opened = null, ready = false;

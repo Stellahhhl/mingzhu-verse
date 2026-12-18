@@ -11,7 +11,7 @@
    · ai: true 表示这句是 AI 复刻的声音，字幕上会自动带标注
    · 彩蛋道具：热区里写 prop 就会在手办旁边摆一个道具（造型在 js/eggs.js）
 
-   全站只讲一件事：第一眼看她，是安静高冷的模范生；拆开才发现，是个靠小快乐死磕到底的活人。
+   全站只讲一件事：初见安静，熟悉后话多。
    每一盒都是同一个结构：surface 你以为 → core 其实 → story 真事 → echo 和你有关的一句。
    人物、道具、台词要对得上；和这一盒的反差无关的，不要往里加。
    留空（null）的素材会自动使用代码生成的占位效果，不会报错。
@@ -25,9 +25,9 @@ export const PERSON = {
   name: '韩明珠',
   nameEn: 'HAN MINGZHU',
   photo: null,            // 例：'assets/img/mingzhu.jpg'（竖版 3:4 最佳）
-  model: 'assets/models/mingzhu.glb?v=36', modelRotY: -Math.PI / 2,      // 她本人的模型：首页主角、核心拆解图、结尾页
+  model: 'assets/models/mingzhu.glb?v=37', modelRotY: -Math.PI / 2,      // 她本人的模型：首页主角、核心拆解图、结尾页
   qr: null,               // 例：'assets/img/wechat-qr.png'
-  surface: '安静高冷模范生',
+  surface: '安静',
   closing: '第一眼看到的，只是包装。',
   note: '下次见到韩明珠，别只看眼镜和马尾。她慢热，你先开口，三分钟后就轮不到你说话了。',
   qrHint: '扫码加好友，备注「我拆到你了」',
@@ -71,29 +71,30 @@ export const SYS = {
    from / ms 是起止毫秒（tools/voice_join.py 会打印），ai: true 的段落字幕带“AI 复刻”标注，其余是她本人原声。
    extra：固定摆在手办身上的小道具。
    cut：模型里和台词无关的道具，圈出来去掉；signs：模型招牌上糊掉的字，用清楚的牌子盖住。 */
-const V = 36;
+const V = 37;
 const TURN = -Math.PI / 2;          // 这批模型脸朝侧面，转正
 export const BOXES = [
   {
     id: 'y2036-listen', key: 'talk', when: '刚认识', hue: '#4fc9f7',
-    surface: '高冷静音款', core: '自带相声魂',
+    surface: '超级慢热款', core: '自带相声魂',
     hint: sys('hint_y2036_listen', '盒子里，有人在憋笑。'),
     story: '前三分钟基本不说话，熟了以后停不下来。初中熄灯后还在小声吐槽，被宿管抓到，停宿三十天。还是班主任看得准，劝她去德云社。',
     echo: '慢热的人不是不想理你，只是还在开机。',
     model: `assets/models/y2036-listen.glb?v=${V}`, modelRotY: TURN + 0.45,   // 多转一点，招牌不挡脸
     signs: [{ text: '今晚爆满', w: 0.47, h: 0.2, at: [0.715, 1.54, 0.503], ry: 0.298 }],
     hotspots: [
-      { pos: [-0.22, 1.02, 0.18], label: '珠善之', voice: 'assets/voice/box/talk.mp3', parts: [
-        { ai: true, from: 0, ms: 7340, text: '刚认识的前三分钟，我基本不说话，大家都以为我是高冷静音款。其实班主任早就看穿了。' },
-        { from: 7590, ms: 5950, text: '史料记载，班主任劝谏珠去德云社，珠善之。' }] },
-      { pos: [0.12, 1.34, 0.24], label: '麦克风', line: '小初高班主任联名认证：天生吃喜剧这碗饭。', voice: 'assets/voice/ai/listen_2036.mp3', ai: true },
+      { pos: [-0.22, 1.02, 0.18], label: '明珠善之', voice: 'assets/voice/box/talk-mingzhu.mp3', parts: [
+        {"from": 0, "ms": 3840, "text": "超级慢热款，大概因为是安卓人，开机比较慢。", "ai": true},
+        {"from": 4040, "ms": 5230, "text": "史料记载，班主任劝谏明珠去德云社，明珠善之。", "ai": true}] },
+      { pos: [0.12, 1.34, 0.24], label: '麦克风', voice: 'assets/voice/box/mic-mingzhu.mp3', parts: [
+        {"from": 0, "ms": 5770, "text": "小初高班主任联名认证：\n考不上大学就去德云社吧", "ai": true}] },
     ],
   },
   {
     id: 'y2036-eat', key: 'eat', when: '一起吃饭', hue: '#49d7ab',
-    surface: '佛系养生款', core: '折耳根死敌',
+    surface: '佛系养生款', core: '折耳根一生之敌',
     hint: sys('hint_y2036_eat', '碗筷已经摆好，就等开饭。'),
-    story: '晚上十一点准时睡，早上七八点起。约她吃饭最省心，去哪家都行，点什么都吃。只有折耳根不行，一口都不行。',
+    story: '保持老式人类的生活习惯。约她吃饭最省心，去哪家都行，点什么都吃。只有折耳根不行，一口都不行。',
     echo: '再随和的人，心里也有一道绝不让步的菜。',
     model: `assets/models/y2036-eat.glb?v=${V}`, modelRotY: TURN,
     signs: [
@@ -101,15 +102,15 @@ export const BOXES = [
       { text: '折耳根\n不行', w: 0.29, h: 0.25, at: [0.366, 0.425, 0.495], rx: -0.25, bg: '#fff6e2', fg: '#c8321f' },
     ],
     hotspots: [
-      { pos: [0.36, 0.66, 0.5], label: '折耳根不行', voice: 'assets/voice/box/eat.mp3', parts: [
-        { ai: true, from: 0, ms: 5700, text: '别看我十一点准时睡觉，吃什么都行。唯独碰到折耳根，我会瞬间暴走。' },
-        { from: 5850, ms: 2530, text: '折耳根就应该灭绝。' }] },
+      { pos: [0.36, 0.66, 0.5], label: '折耳根不行', voice: 'assets/voice/box/eat-mingzhu.mp3', parts: [
+        {"from": 0, "ms": 3700, "text": "要不是生物太难学，\n我早就让折耳根灭绝了", "ai": true},
+        {"from": 3900, "ms": 3170, "text": "最想读的书《折耳根的自然灭绝之路》", "ai": true}] },
       { pos: [-0.05, 1.08, 0.6], label: '大碗', line: '别问推荐哪家，只要没放折耳根，我都能炫完。', voice: 'assets/voice/ai/eat_2036.mp3', ai: true },
     ],
   },
   {
     id: 'y2036-speak', key: 'run', when: '天天见面', hue: '#ffbf4d',
-    surface: '自律运动款', core: '橘子驱动',
+    surface: '自律运动款', core: '食物驱动',
     hint: sys('hint_cyber_speak', '有一个橘子，滚过去了。'),
     story: '每天跑五六公里，体育刷到满分，看着特别自律。问她怎么坚持下来的，答案不是毅力，是跑完食堂会送一个橘子。',
     echo: '撑着普通人往前跑的，常常就是这么一个小奖励。',
@@ -127,19 +128,19 @@ export const BOXES = [
     id: 'cyber-ssr', key: 'mind', when: '成为朋友', hue: '#ff7f86', rarity: 'SSR',        // 最里面的一层，拆开时有金色特效
     surface: '冷静发呆款', core: '脑内小剧场',
     hint: sys('hint_v2_mind', '盒子里，好像在下小雨。'),
-    story: '她安静发呆的时候，多半在脑子里回放今天丢脸的事，自己给自己开会。不过会开得很短，换个视频看，天就晴了。',
+    story: '内心天气阴晴不定，局部地区偶有暴雨，预计一条抖音后转晴。',
     echo: '丢脸的事别人早忘了，只有你还在开会。散会吧。',
     model: `assets/models/cyber-ssr.glb?v=${V}`, modelRotY: TURN,
     hotspots: [
-      { pos: [-0.72, 2.2, 0.12], label: '半雨半晴', voice: 'assets/voice/box/mind.mp3', prop: { type: 'cloud', at: [-0.72, 1.96, 0.1], s: 1.15 }, parts: [
-        { ai: true, from: 0, ms: 4310, text: '你看我在安静发呆，其实脑子里，正在开丢脸复盘会。' },
-        { from: 4560, ms: 3950, text: '韩明珠，你又干了点啥丢脸的事情。' },
-        { ai: true, from: 8760, ms: 2000, text: '算了，看个视频。天晴了！' }] },
+      { pos: [-0.72, 2.2, 0.12], label: '半雨半晴', voice: 'assets/voice/box/mind-mingzhu.mp3', prop: { type: 'cloud', at: [-0.72, 1.96, 0.1], s: 1.15 }, parts: [
+        {"from": 0, "ms": 6240, "text": "明珠情绪气象台提醒您，\n当前局部地区有短时强降雨，预计三十秒后放晴。", "ai": true},
+        {"from": 6440, "ms": 3950, "text": "韩明珠，你又干了点啥丢脸的事情。", "ai": false},
+        {"from": 10590, "ms": 3200, "text": "情绪一般不隔夜，\n甚至不隔一条短视频", "ai": true}] },
     ],
   },
 ];
 BOXES.forEach((b) => b.hotspots.forEach((h) => {
-  if (h.parts) { h.line = h.parts.map((p) => p.text).join(''); h.ai = true; }
+  if (h.parts) { h.line = h.parts.map((p) => p.text).join(''); h.ai = h.parts.some(p => p.ai); }
   if (h.ai && !VOICE.ai) { h.voice = null; h.ai = false; }
 }));
 

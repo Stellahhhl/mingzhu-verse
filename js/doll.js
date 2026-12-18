@@ -10,8 +10,8 @@ let kit = null;
 export function loadDoll() {
   return kit ??= (async () => {
     const [gltf, mask] = await Promise.all([
-      new GLTFLoader().loadAsync('assets/avatar/doll.glb?v=36'),
-      new THREE.TextureLoader().loadAsync('assets/avatar/mask.png?v=36'),
+      new GLTFLoader().loadAsync('assets/avatar/doll.glb?v=37'),
+      new THREE.TextureLoader().loadAsync('assets/avatar/mask.png?v=37'),
     ]);
     mask.flipY = false; mask.colorSpace = THREE.NoColorSpace; mask.anisotropy = 4;
     const geo = {}; let map = null;

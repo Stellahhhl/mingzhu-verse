@@ -25,7 +25,7 @@ const clamp = THREE.MathUtils.clamp;
    一次只放一两个模型，手机不会卡。 */
 const FULL = { w: 2.2446, h: 2.8058, y: 1.25 };      // 立绘的取景范围，和模型一样高
 const pics = new THREE.TextureLoader();
-const faceOf = (id, kind = '-full') => `assets/img/face/${id}${kind}.webp?v=36`;
+const faceOf = (id, kind = '-full') => `assets/img/face/${id}${kind}.webp?v=37`;
 function makeActor(def, self = false) {
   const root = new THREE.Group();
   const map = pics.load(faceOf(self ? 'mingzhu' : def.id)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
@@ -93,7 +93,7 @@ function initHero() {
   dress(r, scene);
   const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 40);
   // 宽屏时左半边留给标题，后排全部站到主角身后和右侧
-  const WIDE = [[-1.12, -2.5], [1.15, -2.5], [2.3, -2.9], [3.5, -4.6]];
+  const WIDE = [[-0.52, -2.5], [1.15, -2.5], [2.3, -2.9], [3.5, -4.6]];
   const NARROW = [[-1.95, -2.2], [-1.05, -2.9], [1.05, -2.9], [1.95, -2.2]];
   let SLOTS = innerWidth > 820 ? WIDE : NARROW;
   const HERO = [0, 0.9];
@@ -133,7 +133,7 @@ function initHero() {
     prev.drop(); next.load();
     move(prev, SLOTS[s], 0);
     move(next, HERO, 0);
-    name.textContent = next.self ? `表面：${PERSON.surface}` : `内核：${next.def.core}`;
+    name.textContent = next.self ? '表面：安静' : `内核：${next.def.core}`;
     gsap.delayedCall(D(0.7), () => { busy = false; });
   };
   $('#shuffle').addEventListener('click', () => stageOf(cast[(cast.indexOf(lead) + 1) % cast.length]));
@@ -142,17 +142,32 @@ function initHero() {
   const dot = $('#vdot'), say = $('#vsay');
   const QUIET = [{ line: '……（前三分钟，她基本不说话）' }];          // 表面的她不出声
   const lines = (f) => (f.self ? QUIET : f.def.hotspots.filter((h) => h.voice));
-  let turn = 0, sayT = 0;
-  const hush = () => { clearTimeout(sayT); say.hidden = true; snd.stopVoice(); turn = 0; };
+  let turn = 0, sayT = 0, speechId = 0;
+  const hush = () => { speechId++; clearTimeout(sayT); say.hidden = true; snd.stopVoice(); turn = 0; };
   dot.addEventListener('click', async () => {
     const list = lines(lead), h = list[turn++ % list.length], who = lead;
     if (!h) return;
     snd.unlock();
-    say.textContent = h.line; say.hidden = false;
-    clearTimeout(sayT); sayT = setTimeout(() => { say.hidden = true; }, 9000);
-    if (!h.voice) { clearTimeout(sayT); sayT = setTimeout(() => { say.hidden = true; }, 2600); return; }
+    const id = ++speechId;
+    clearTimeout(sayT);
+    say.hidden = false;
+    say.textContent = h.parts?.[0].text || h.line;
+    if (!h.voice) {
+      sayT = setTimeout(() => { say.hidden = true; }, 2600);
+      return;
+    }
     const r = await snd.speak(h.line, h.voice);
-    if (r && who === lead) { clearTimeout(sayT); sayT = setTimeout(() => { say.hidden = true; }, r.lead + r.main + 900); }
+    if (!r || who !== lead || id !== speechId) return;
+    const parts = h.parts || [{ text: h.line, from: 0, ms: r.main || 3500, ai: h.ai }];
+    function showPart(index) {
+      const part = parts[index], next = parts[index + 1];
+      const label = r.voiced ? (part.ai ? 'AI 复刻' : '本人原声') : '';
+      say.textContent = label ? label + '　' + part.text : part.text;
+      sayT = next
+        ? setTimeout(() => showPart(index + 1), next.from - part.from)
+        : setTimeout(() => { say.hidden = true; }, part.ms + 900);
+    }
+    showPart(0);
   });
 
   const v = new THREE.Vector3();

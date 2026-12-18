@@ -242,3 +242,4 @@ body[data-mode="inspect"] #panel { opacity: 1; pointer-events: auto; transform: 
 @media (max-width: 760px) and (max-height: 620px) { #scTag { display: none; } .f-hint p { font-size: 16px; } .hold { width: 104px; } .f-actions { bottom: 10px; } .p-name { font-size: 22px; margin-top: 4px; } }
 @media (max-height: 620px) and (min-width: 761px) { #panel { padding: 20px 24px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+#bubble .b-txt { white-space: pre-line; }

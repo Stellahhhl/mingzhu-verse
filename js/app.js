@@ -20,7 +20,7 @@ const isWide = () => innerWidth > 760;
 setFigureAccent(0xffb52e);
 await fontsReady(EGG_TEXT);
 const art = { ...await loadArt().catch((err) => { console.error('包装图没取到', err); return {}; }), labels: BOXES.map((b) => b.surface) };
-const FACE = Object.fromEntries(BOXES.map((b) => [b.id, `assets/img/face/${b.id}.webp?v=36`]));      // 头像，模型拍的
+const FACE = Object.fromEntries(BOXES.map((b) => [b.id, `assets/img/face/${b.id}.webp?v=37`]));      // 头像，模型拍的
 
 const store = {
   load() { try { return new Set(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch { return new Set(); } },
@@ -370,11 +370,11 @@ function say(idx, zoom = false) {
   const end = () => { bubble.classList.add('done'); later(1500, hideBubble); };
   sound.speak(h.line, h.voice).then((r) => {
     if (!alive() || !r) return;
-    const parts = r.voiced && h.parts || [{ from: 0, ms: r.main || h.line.length * 58 + 3200, text: h.line, ai: h.ai }];
+    const parts = h.parts || [{ from: 0, ms: r.main || h.line.length * 58 + 3200, text: h.line, ai: h.ai }];
     const t0 = performance.now();
     const go = (k) => {
       const p = parts[k], next = parts[k + 1];
-      type(p.text, Math.min(Math.max(500, p.ms - 500), p.text.length * 190), p.ai && r.voiced && 'ai');
+      type(p.text, Math.min(Math.max(500, p.ms - 500), p.text.length * 190), r.voiced && p.ai && 'ai');
       if (next) later(next.from - (performance.now() - t0), () => go(k + 1));
       else later(p.ms - 200, end);
     };
@@ -459,12 +459,12 @@ function openFinale() {
   photo.innerHTML = '';
   const im = new Image();
   im.alt = PERSON.name;
-  im.src = PERSON.photo || 'assets/img/face/mingzhu.webp?v=36';       // 没放照片时用她本人的模型
+  im.src = PERSON.photo || 'assets/img/face/mingzhu.webp?v=37';       // 没放照片时用她本人的模型
   photo.appendChild(im);
   $('#fnName').textContent = PERSON.name;
   $('#fnFace').textContent = PERSON.surface;
   $('#fnCards').innerHTML = BOXES.map((b) => `<li style="--c:${b.hue}"><img src="${FACE[b.id]}" alt=""><div><s>${b.surface}</s><b>${b.core}</b><p>${phrases(b.echo)}</p></div></li>`).join('');
-  $('#fnNote').textContent = `${VOICE.ai ? '带“AI 复刻”标注的台词，经韩明珠本人同意，由 AI 模仿她的声音念出；其余台词是她本人录的。' : ''}${VOICE.sys ? '系统播报是 AI 声音。' : ''}${VOICE.ai || VOICE.sys ? 'AI 语音由 OmniVoice 生成，其中用到 Boson Higgs Audio 2 和 Meta Llama 3 的技术，仅作非商业用途。' : ''}背景里的城市由组员用 AI 生成后修改。`;
+  $('#fnNote').textContent = `${VOICE.ai ? '带“AI 复刻”标注的台词，经韩明珠本人同意，由 AI 模仿她的声音念出。' : ''}${VOICE.sys ? '系统播报是 AI 声音。' : ''}${VOICE.ai || VOICE.sys ? 'AI 语音由 OmniVoice 生成，其中用到 Boson Higgs Audio 2 和 Meta Llama 3 的技术，仅作非商业用途。' : ''}背景里的城市由组员用 AI 生成后修改。`;
   $('#fnClose').textContent = PERSON.closing;
   $('#fnSay').textContent = PERSON.note;
   const qr = $('#fnQr');
